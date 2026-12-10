@@ -1,9 +1,19 @@
 "use client";
 
 import { useState } from "react";
+import katex from "katex";
+import "katex/dist/katex.min.css";
+import { ArrowDown, Calculator } from "lucide-react";
 import NavBar from "@/components/NavBar";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { ApplicationData } from "@/components/ApplicationModal";
@@ -83,12 +93,64 @@ function formatPHP(amount: number) {
   }).format(amount);
 }
 
+function formatEquationNumber(value: number, precision = 4) {
+  return Number(value.toFixed(precision)).toString();
+}
+
+function LatexFormula({ formula }: { formula: string }) {
+  const html = katex.renderToString(formula, { displayMode: true });
+
+  return (
+    <div
+      className="overflow-x-auto rounded-md bg-muted/50 p-4 text-sm"
+      dangerouslySetInnerHTML={{ __html: html }}
+    />
+  );
+}
+
+function CalculationStep({
+  number,
+  title,
+  description,
+  formula,
+}: {
+  number: number;
+  title: string;
+  description: string;
+  formula: string;
+}) {
+  return (
+    <Card>
+      <CardHeader className="flex-row items-start gap-3 space-y-0">
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/15 font-semibold text-primary">
+          {number}
+        </span>
+        <div>
+          <CardTitle className="text-base">{title}</CardTitle>
+          <CardDescription className="mt-1">{description}</CardDescription>
+        </div>
+      </CardHeader>
+      <CardContent>
+        <LatexFormula formula={formula} />
+      </CardContent>
+    </Card>
+  );
+}
+
 export default function TestPremiumCalculatorPage() {
   const [application, setApplication] = useState(initialApplication);
   const [quote, setQuote] = useState<PricingQuote | null>(() =>
     calculatePricing(initialApplication),
   );
+  const [calculatedApplication, setCalculatedApplication] =
+    useState(initialApplication);
   const [calculationError, setCalculationError] = useState<string | null>(null);
+  const [showCalculation, setShowCalculation] = useState(false);
+
+  const quoteIsCurrent =
+    quote !== null &&
+    calculationError === null &&
+    JSON.stringify(application) === JSON.stringify(calculatedApplication);
 
   const updateField = <K extends keyof ApplicationData,>(
     key: K,
@@ -101,6 +163,7 @@ export default function TestPremiumCalculatorPage() {
     event.preventDefault();
     try {
       setQuote(calculatePricing(application));
+      setCalculatedApplication({ ...application });
       setCalculationError(null);
     } catch (error) {
       setQuote(null);
@@ -113,6 +176,17 @@ export default function TestPremiumCalculatorPage() {
   const numericAge = Number(application.age);
   const isMaternityEligible =
     application.sex === "Female" && Number.isFinite(numericAge) && numericAge >= 18;
+  const breakdown = quote?.breakdown;
+  const heightM = Number(calculatedApplication.heightCm) / 100;
+  const femaleIndicator = calculatedApplication.sex === "Female" ? 1 : 0;
+  const maintenanceMedicationIndicator =
+    calculatedApplication.maintenanceMedication === "Yes" ? 1 : 0;
+  const tobaccoCode =
+    calculatedApplication.tobaccoOrVapeUse === "Current Regular Smoker / Vaper"
+      ? 2
+      : calculatedApplication.tobaccoOrVapeUse === "Occasional / Light"
+        ? 1
+        : 0;
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-slate-50 to-white">
@@ -463,6 +537,21 @@ export default function TestPremiumCalculatorPage() {
                     Expected claims are deterministic model estimates, not a
                     Monte Carlo tail-risk estimate.
                   </p>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="w-full"
+                    disabled={!quoteIsCurrent}
+                    onClick={() => setShowCalculation(true)}
+                  >
+                    <Calculator className="mr-2 h-4 w-4" />
+                    View calculation steps
+                  </Button>
+                  {!quoteIsCurrent && (
+                    <p className="text-xs text-muted-foreground">
+                      Recalculate to view the solution for the current inputs.
+                    </p>
+                  )}
                 </div>
               ) : (
                 <p className="text-sm text-muted-foreground">
@@ -473,6 +562,90 @@ export default function TestPremiumCalculatorPage() {
           </Card>
         </div>
       </main>
+
+      <Dialog open={showCalculation} onOpenChange={setShowCalculation}>
+        <DialogContent className="max-h-[90vh] max-w-4xl overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>How this premium was calculated</DialogTitle>
+            <DialogDescription>
+              A step-by-step solution using the values from the latest successful calculation.
+            </DialogDescription>
+          </DialogHeader>
+
+          {quote && breakdown && (
+            <div className="space-y-3">
+              <div className="rounded-lg border bg-muted/30 p-4">
+                <h3 className="font-semibold">Models used</h3>
+                <p className="mt-2 text-sm text-muted-foreground">
+                  Underwriting maps health and lifestyle risk factors to a
+                  medical score and risk state (R1–R3). State-specific Stage 3
+                  multiple linear regression (MLR) coefficients estimate
+                  monthly claims. A four-state Markov transition model projects
+                  expected claims over the selected policy term. The final
+                  premium adds trend, rider, expense, risk, and profit loadings.
+                </p>
+              </div>
+
+              <CalculationStep
+                number={1}
+                title="Calculate BMI and underwriting state"
+                description={`For this estimate: age ${calculatedApplication.age}, ${calculatedApplication.sex.toLowerCase()}, ${calculatedApplication.primaryMedicalCondition}; underwriting selected ${quote.stateLabel}.`}
+                formula={`\\mathrm{BMI}=\\frac{${calculatedApplication.weightKg}}{(${formatEquationNumber(heightM)})^2}=${formatEquationNumber(breakdown.bmi)}\\;\\mathrm{kg/m^2},\\qquad S_{\\mathrm{med}}=${formatEquationNumber(breakdown.underwritingScore)}\\;\\Longrightarrow\\;R_{${breakdown.stateCode}}`}
+              />
+              <div className="flex justify-center py-1 text-primary" aria-hidden="true">
+                <ArrowDown />
+              </div>
+
+              <CalculationStep
+                number={2}
+                title="Estimate monthly claims with the Stage 3 MLR"
+                description="The state-specific linear model uses age, sex, BMI, bounded medical score, outpatient visits, hospitalizations, maintenance medication, and tobacco use. Coefficients shown are for the selected underwriting state."
+                formula={`\\begin{aligned}\\widehat{C}_{s}&=\\max\\!\\left(1,\\beta_{0,s}+\\beta_{a,s}a+\\beta_{f,s}I_f+\\beta_{b,s}\\mathrm{BMI}+\\beta_{m,s}\\operatorname{clip}(S_{\\mathrm{med}},${breakdown.scoreBounds[0]},${breakdown.scoreBounds[1]})+\\beta_{o,s}O+\\beta_{h,s}H+\\beta_{M,s}M+\\beta_{t,s}T\\right)\\\\[6pt]\\boldsymbol{\\beta}_{R_{${breakdown.stateCode}}}&=(${Object.values(breakdown.mlrCoefficients).map((value) => formatEquationNumber(value)).join(",\\;")}),\\quad(a,I_f,\\mathrm{BMI},S_{\\mathrm{med}},O,H,M,T)=(${calculatedApplication.age},${femaleIndicator},${formatEquationNumber(breakdown.bmi)},${formatEquationNumber(breakdown.boundedUnderwritingScore)},${calculatedApplication.prior1YrOutpatientConsults},${calculatedApplication.prior2YrHospitalizations},${maintenanceMedicationIndicator},${tobaccoCode})\\\\[6pt]\\mathbf{c}&=(${breakdown.monthlyClaimCostByState.map((value) => formatEquationNumber(value, 2)).join(",\\;")})\\;\\mathrm{PHP/month}\\end{aligned}`}
+              />
+              <div className="flex justify-center py-1 text-primary" aria-hidden="true">
+                <ArrowDown />
+              </div>
+
+              <CalculationStep
+                number={3}
+                title="Project gross claims across the term"
+                description={`Monthly probabilities move between four risk states. R4 monthly cost is proxied at ${formatEquationNumber(breakdown.r4ProxyMultiplier, 1)} times the R3 cost. Summing each month's expected cost gives the term claim estimate.`}
+                formula={`\\begin{aligned}P&=\\begin{bmatrix}0.985&0.013&0.0018&0.0002\\\\0.015&0.968&0.0155&0.0015\\\\0.002&0.022&0.964&0.012\\\\0&0&0&1\\end{bmatrix},\\quad\\mathbf{p}_{1}=\\mathbf{e}_{R_{${breakdown.stateCode}}},\\quad\\mathbf{p}_{m+1}=P^{\\mathsf T}\\mathbf{p}_{m}\\\\[6pt]\\mathbb{E}[C_{\\mathrm{gross}}]&=\\sum_{m=1}^{${quote.termMonths}}\\mathbf{p}_{m}^{\\mathsf T}\\mathbf{c}=${formatEquationNumber(breakdown.expectedGrossClaimCost, 4)}\\approx${formatEquationNumber(quote.expectedGrossClaimCost, 2)}\\;\\mathrm{PHP}\\end{aligned}`}
+              />
+              <div className="flex justify-center py-1 text-primary" aria-hidden="true">
+                <ArrowDown />
+              </div>
+
+              <CalculationStep
+                number={4}
+                title="Apply trend, plan value, and coordination of benefits"
+                description={`Selected plan: ${calculatedApplication.selectedPlanTier} (actuarial value ${formatEquationNumber(breakdown.planActuarialValue * 100, 0)}%). Coordination discount: ${formatEquationNumber(breakdown.cobDiscount * 100, 0)}%.`}
+                formula={`\\mathbb{E}[C_{\\mathrm{net}}]=\\mathbb{E}[C_{\\mathrm{gross}}]\\times${formatEquationNumber(breakdown.trendFactor)}\\times${formatEquationNumber(breakdown.planActuarialValue)}\\times(1-${formatEquationNumber(breakdown.cobDiscount)})=${formatEquationNumber(breakdown.expectedNetClaimCost, 4)}\\approx${formatEquationNumber(quote.expectedNetClaimCost, 2)}\\;\\mathrm{PHP}`}
+              />
+              <div className="flex justify-center py-1 text-primary" aria-hidden="true">
+                <ArrowDown />
+              </div>
+
+              <CalculationStep
+                number={5}
+                title="Add riders and premium loadings"
+                description={`There are ${breakdown.activeRiders} active rider(s). Annual administration is ₱${formatEquationNumber(breakdown.fixedAdminAnnual, 0)}; risk margin is ${formatEquationNumber(breakdown.riskMargin * 100, 0)}%, variable expenses ${formatEquationNumber(breakdown.variableExpenseRatio * 100, 0)}%, and profit margin ${formatEquationNumber(breakdown.profitMarginRatio * 100, 0)}%.`}
+                formula={`\\begin{aligned}P_{\\mathrm{rider}}&=${formatEquationNumber(breakdown.annualRiderCost, 0)}\\times${breakdown.activeRiders}\\times${formatEquationNumber(breakdown.termFraction)}=${formatEquationNumber(breakdown.riderPurePremium, 4)},\\quad P_{\\mathrm{pure}}=${formatEquationNumber(breakdown.expectedNetClaimCost, 4)}+${formatEquationNumber(breakdown.riderPurePremium, 4)}=${formatEquationNumber(breakdown.purePremium, 4)}\\\\[6pt]P_{\\mathrm{gross}}&=\\frac{P_{\\mathrm{pure}}(1+${formatEquationNumber(breakdown.riskMargin)})+${formatEquationNumber(breakdown.fixedAdminAnnual, 0)}(${formatEquationNumber(breakdown.termFraction)})}{1-${formatEquationNumber(breakdown.variableExpenseRatio)}-${formatEquationNumber(breakdown.profitMarginRatio)}}=${formatEquationNumber(breakdown.grossPremium, 4)}\\approx${formatEquationNumber(quote.grossPremium, 2)}\\;\\mathrm{PHP}\\end{aligned}`}
+              />
+              <div className="flex justify-center py-1 text-primary" aria-hidden="true">
+                <ArrowDown />
+              </div>
+
+              <CalculationStep
+                number={6}
+                title="Convert to monthly premium"
+                description="The final monthly amount is rounded to two decimal places."
+                formula={`P_{\\mathrm{monthly}}=\\frac{\\operatorname{round}(P_{\\mathrm{gross}},2)}{T}=\\frac{${formatEquationNumber(quote.grossPremium, 2)}}{${quote.termMonths}}=${formatEquationNumber(quote.monthlyPremium, 2)}\\;\\mathrm{PHP/month}`}
+              />
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

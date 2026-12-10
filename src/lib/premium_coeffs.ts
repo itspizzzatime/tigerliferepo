@@ -33,6 +33,7 @@ export interface PricingQuote {
   expectedNetClaimCost: number;
   grossPremium: number;
   monthlyPremium: number;
+  breakdown: PricingBreakdown;
 }
 
 type MlrCoefficients = {
@@ -46,6 +47,32 @@ type MlrCoefficients = {
   maintenanceMedication: number;
   tobacco: number;
 };
+
+export interface PricingBreakdown {
+  bmi: number;
+  underwritingScore: number;
+  stateCode: 1 | 2 | 3;
+  scoreBounds: [number, number];
+  boundedUnderwritingScore: number;
+  monthlyClaimCostByState: [number, number, number, number];
+  mlrCoefficients: MlrCoefficients;
+  expectedGrossClaimCost: number;
+  expectedNetClaimCost: number;
+  grossPremium: number;
+  planActuarialValue: number;
+  cobDiscount: number;
+  activeRiders: number;
+  termFraction: number;
+  riderPurePremium: number;
+  purePremium: number;
+  trendFactor: number;
+  riskMargin: number;
+  fixedAdminAnnual: number;
+  variableExpenseRatio: number;
+  profitMarginRatio: number;
+  annualRiderCost: number;
+  r4ProxyMultiplier: number;
+}
 
 const MLR_COEFFICIENTS: Record<1 | 2 | 3, MlrCoefficients> = {
   1: {
@@ -255,6 +282,12 @@ export function calculatePricing(input: PricingInput): PricingQuote {
     termMonths,
   );
 
+  const scoreBounds: [number, number] =
+    stateCode === 1 ? [0, 2.99] : stateCode === 2 ? [3, 5.99] : [6, 11.99];
+  const boundedUnderwritingScore = Math.min(
+    scoreBounds[1],
+    Math.max(scoreBounds[0], underwriting.sMed),
+  );
   const planAv = AV_BY_PLAN[input.selectedPlanTier.trim().toLowerCase()];
   if (planAv === undefined) {
     throw new Error("Select a valid plan tier before calculating a premium.");
@@ -292,5 +325,30 @@ export function calculatePricing(input: PricingInput): PricingQuote {
     grossPremium: roundedGrossPremium,
     monthlyPremium:
       Math.round((roundedGrossPremium / termMonths) * 100) / 100,
+    breakdown: {
+      bmi,
+      underwritingScore: underwriting.sMed,
+      stateCode,
+      scoreBounds,
+      boundedUnderwritingScore,
+      monthlyClaimCostByState: monthlyStateCosts,
+      mlrCoefficients: MLR_COEFFICIENTS[stateCode],
+      expectedGrossClaimCost,
+      expectedNetClaimCost,
+      grossPremium,
+      planActuarialValue: planAv,
+      cobDiscount,
+      activeRiders,
+      termFraction,
+      riderPurePremium,
+      purePremium,
+      trendFactor: TREND_FACTOR,
+      riskMargin: RISK_MARGIN,
+      fixedAdminAnnual: FIXED_ADMIN_ANNUAL,
+      variableExpenseRatio: VARIABLE_EXPENSE_RATIO,
+      profitMarginRatio: PROFIT_MARGIN_RATIO,
+      annualRiderCost: ANNUAL_RIDER_COST,
+      r4ProxyMultiplier: R4_PROXY_MULTIPLIER,
+    },
   };
 }
