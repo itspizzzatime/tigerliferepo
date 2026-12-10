@@ -1,7 +1,6 @@
 "use client";
 import { useState } from "react";
 import HeroSection from "@/components/HeroSection";
-import PremiumCalculator from "@/components/PremiumCalculator";
 import AboutUsSection from "@/components/AboutUsSection";
 import ClientReviews from "@/components/ClientReviews";
 import InfoSections from "@/components/InfoSections";
@@ -17,9 +16,6 @@ export default function HomePage() {
       <NavBar />
       <main>
         <HeroSection onStartApplication={() => setModalOpen(true)} />
-        <ScrollAnimate>
-          <PremiumCalculator />
-        </ScrollAnimate>
         <ScrollAnimate>
           <AboutUsSection />
         </ScrollAnimate>

@@ -20,12 +20,14 @@ export default function KpiStrip({
         tone="positive"
       />
       <StatTile
-        label="Declined (Critical R4)"
-        value={kpis.declinedR4Count.toLocaleString("en-PH")}
+        label="Declined"
+        value={(kpis.totalCohort - kpis.insurablePricingCount).toLocaleString(
+          "en-PH",
+        )}
         tone="negative"
       />
       <StatTile
-        label="12m Gross Claims"
+        label="Expected Gross Claims"
         value={formatPHP(kpis.totalGrossClaims12m)}
         tone="neutral"
       />
