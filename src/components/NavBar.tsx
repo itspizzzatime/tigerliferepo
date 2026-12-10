@@ -4,7 +4,14 @@ import Image from "next/image";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/useAuth";
-import { LogOut, LogIn, LayoutDashboard, User, Home } from "lucide-react";
+import {
+  LogOut,
+  LogIn,
+  LayoutDashboard,
+  User,
+  Home,
+  Calculator,
+} from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { cn } from "@/lib/utils";
 import paw from "@/app/pawww.png";
@@ -17,6 +24,7 @@ export default function NavBar() {
 
   const isPremiumPage = pathname === "/premium";
   const isDashboardPage = pathname === "/dashboard";
+  const isTestPage = pathname === "/test";
 
   return (
     <header
@@ -77,6 +85,18 @@ export default function NavBar() {
           </div>
         ) : (
           <div className={`flex items-center ${isDashboardPage ? "gap-1" : "gap-2"}`}>
+            <Button
+              variant="ghost"
+              size="sm"
+              aria-label="Open test premium calculator"
+              aria-current={isTestPage ? "page" : undefined}
+              className={cn(isTestPage && "bg-muted font-medium")}
+              onClick={() => router.push("/test")}
+            >
+              <Calculator className="h-4 w-4 sm:mr-2" />
+              <span className="hidden sm:inline">Test Calculator</span>
+            </Button>
+
             {isPremiumPage && (
               <Button variant="ghost" size="sm" onClick={() => router.push("/")}>
                 <Home className="h-4 w-4 sm:mr-2" />
