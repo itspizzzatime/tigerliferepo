@@ -120,12 +120,10 @@ export default function TestPremiumCalculatorPage() {
       <main className="mx-auto max-w-6xl px-4 py-8 pt-24 sm:px-6">
         <div className="mb-6">
           <p className="text-sm font-semibold uppercase tracking-wide text-primary">
-            Test tool
+            Calculator
           </p>
           <h1 className="mt-1 text-3xl font-bold">Premium Calculator</h1>
           <p className="mt-2 text-muted-foreground">
-            Adjust the sample applicant details and calculate the premium and
-            expected claim costs using the current pricing model.
           </p>
         </div>
 
@@ -427,9 +425,7 @@ export default function TestPremiumCalculatorPage() {
           <Card className="lg:sticky lg:top-24">
             <CardHeader>
               <CardTitle>Premium estimate</CardTitle>
-              <CardDescription>
-                Results update when you submit the calculator.
-              </CardDescription>
+            
             </CardHeader>
             <CardContent>
               {calculationError ? (
