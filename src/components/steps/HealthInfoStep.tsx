@@ -1,20 +1,9 @@
 "use client";
+
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
-import { Checkbox } from "@/components/ui/checkbox";
-import {
-  Select,
-  SelectTrigger,
-  SelectValue,
-  SelectContent,
-  SelectItem,
-} from "@/components/ui/select";
 import type { ApplicationData } from "../ApplicationModal";
-import { commonConditions, type Condition } from "./data/healthConditions";
-import { useState } from "react";
-import { ChevronDown } from "lucide-react";
 
 interface HealthInfoStepProps {
   data: ApplicationData;
@@ -23,357 +12,378 @@ interface HealthInfoStepProps {
   onBack: () => void;
 }
 
-interface CollapsibleCategoryProps {
-  parentCondition: Condition;
-  data: ApplicationData;
-  toggleCondition: (condition: string, parentName?: string) => void;
-  otherConditionTexts: Record<string, string>;
-  handleOtherTextChange: (parentName: string, text: string) => void;
+interface SelectFieldProps {
+  id: string;
+  label: string;
+  value: string;
+  options: string[];
+  onChange: (value: string) => void;
+  disabled?: boolean;
 }
 
-const CollapsibleCategory: React.FC<CollapsibleCategoryProps> = ({
-  parentCondition,
-  data,
-  toggleCondition,
-  otherConditionTexts,
-  handleOtherTextChange,
-}) => {
-  const [isOpen, setIsOpen] = useState(false);
-  
-  const conditions = data?.preExistingConditions || []; 
-  
-  const isAnySubConditionSelected = parentCondition.subConditions?.some(sub => {
-    const key = sub.isCustomInput ? `other:${parentCondition.name}` : sub.name;
-    return conditions.includes(key);
-  });
-
+function SelectField({
+  id,
+  label,
+  value,
+  options,
+  onChange,
+  disabled = false,
+}: SelectFieldProps) {
   return (
-    <div className="border border-gray-200 rounded-lg overflow-hidden shadow-sm">
-      <button
-        type="button"
-        className={`flex justify-between items-center w-full px-4 py-3 text-base font-semibold transition-colors focus:outline-none capitalize 
-          ${isAnySubConditionSelected ? 'bg-primary/10 text-primary' : 'bg-gray-50 text-gray-800 hover:bg-gray-100'}`}
-        onClick={() => setIsOpen(!isOpen)}
-        aria-expanded={isOpen}
+    <div className="space-y-2">
+      <Label htmlFor={id}>{label} *</Label>
+      <select
+        id={id}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        required
+        disabled={disabled}
+        className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-ring disabled:opacity-60 disabled:cursor-not-allowed"
       >
-        <span>{parentCondition.name}</span>
-        <ChevronDown 
-          className={`h-5 w-5 transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`} 
-        />
-      </button>
-
-      {isOpen && (
-        <div className="p-4 space-y-2 border-t border-gray-200">
-          <div className="space-y-3">
-            {parentCondition.subConditions?.map((subCondition) => {
-              const otherCheckboxName = `other:${parentCondition.name}`;
-              const isOtherChecked = conditions.includes(otherCheckboxName);
-
-              return subCondition.isCustomInput ? (
-                <div key={subCondition.name} className="flex flex-col space-y-2 pt-1">
-                  <div className="flex items-center space-x-3">
-                    <Checkbox
-                      id={otherCheckboxName}
-                      checked={isOtherChecked}
-                      onCheckedChange={() => toggleCondition('other', parentCondition.name)}
-                    />
-                    <Label htmlFor={otherCheckboxName} className="text-sm font-medium leading-none capitalize cursor-pointer">
-                      Other (Please specify)
-                    </Label>
-                  </div>
-                  {isOtherChecked && (
-                    <Input
-                      placeholder={`Specify ${parentCondition.name} condition here...`}
-                      value={otherConditionTexts[parentCondition.name] || ''}
-                      onChange={(e) => handleOtherTextChange(parentCondition.name, e.target.value)}
-                      className="w-full text-sm"
-                    />
-                  )}
-                </div>
-              ) : (
-                <div key={subCondition.name} className="flex items-center space-x-3">
-                  <Checkbox
-                    id={subCondition.name}
-                    checked={conditions.includes(subCondition.name)}
-                    onCheckedChange={() => toggleCondition(subCondition.name)}
-                  />
-                  <Label htmlFor={subCondition.name} className="text-sm font-medium leading-none capitalize cursor-pointer">
-                    {subCondition.name}
-                  </Label>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      )}
+        <option value="">Select an option</option>
+        {options.map((option) => (
+          <option key={option} value={option}>
+            {option}
+          </option>
+        ))}
+      </select>
     </div>
   );
-};
+}
 
-export default function HealthInfoStep({ data, updateData, onNext, onBack }: HealthInfoStepProps) {
-  const GENERAL_OTHER_KEY = "Other (Please specify)";
-  const [otherConditionTexts, setOtherConditionTexts] = useState<Record<string, string>>({});
-  
-  const handleOtherTextChange = (parentName: string, text: string) => {
-    setOtherConditionTexts((prev) => ({ ...prev, [parentName]: text }));
-  };
-  
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    onNext();
-  };
+const medicalConditions = [
+  "None",
+  "Allergic Rhinitis",
+  "Cancer",
+  "Cardiovascular Disease",
+  "Chronic Kidney Disease",
+  "Diabetes",
+  "GERD",
+  "High Cholesterol",
+  "Hypertension",
+  "Iron-Deficiency Anemia",
+  "Mental Health Condition",
+  "Mild Intermittent Asthma",
+  "Mild-Moderate Congenital Disorder",
+  "Moderate Asthma",
+  "Recurrent Non-Chronic Consultations",
+  "Resolved Acute Hospitalization",
+  "Severe Chronic Respiratory Disease",
+  "Severe Congenital Disorder",
+  "Severe Liver Disease",
+  "Tuberculosis",
+];
 
-  const isGeneralOtherChecked = (data?.preExistingConditions || []).includes(GENERAL_OTHER_KEY);
+function getStatusOptionsForCondition(condition: string): string[] {
+  if (!condition) {
+    return [
+      "Not Applicable",
+      "Controlled / Stable",
+      "Full Remission",
+      "Uncontrolled / Active / With Complications",
+    ];
+  }
+  if (condition === "None" || condition === "Resolved Acute Hospitalization") {
+    return ["Not Applicable"];
+  }
+  if (
+    condition === "Allergic Rhinitis" ||
+    condition === "Mild Intermittent Asthma" ||
+    condition === "Mild-Moderate Congenital Disorder" ||
+    condition === "Recurrent Non-Chronic Consultations"
+  ) {
+    return ["Controlled / Stable"];
+  }
+  if (
+    condition === "Iron-Deficiency Anemia" ||
+    condition === "Mental Health Condition" ||
+    condition === "Tuberculosis"
+  ) {
+    return [
+      "Controlled / Stable",
+      "Full Remission",
+      "Uncontrolled / Active / With Complications",
+    ];
+  }
+  if (condition === "Cancer") {
+    return ["Full Remission", "Uncontrolled / Active / With Complications"];
+  }
+  return ["Controlled / Stable", "Uncontrolled / Active / With Complications"];
+}
 
-  const toggleCondition = (condition: string, parentName?: string) => {
-    const uniqueConditionKey = parentName && condition === "other" ? `other:${parentName}` : condition;
-    const current = data?.preExistingConditions || [];
-    const isSelected = current.includes(uniqueConditionKey)
-    let updated: string[];
-    if (isSelected) {
-      updated = current.filter((c) => c !== uniqueConditionKey);
-      if (condition === "other" && parentName) {
-        setOtherConditionTexts((prev) => ({ ...prev, [parentName]: "" }));
-      } else if (condition === GENERAL_OTHER_KEY) {
-        setOtherConditionTexts((prev) => ({...prev, [GENERAL_OTHER_KEY]: "" }));
-      } 
-    } else {
-      updated = [...current, uniqueConditionKey];
+function getRecencyOptionsForCondition(condition: string, status: string): string[] {
+  if (
+    condition === "None" ||
+    condition === "Allergic Rhinitis" ||
+    condition === "Diabetes" ||
+    condition === "GERD" ||
+    condition === "High Cholesterol" ||
+    condition === "Hypertension" ||
+    condition === "Mild Intermittent Asthma" ||
+    condition === "Mild-Moderate Congenital Disorder" ||
+    condition === "Moderate Asthma"
+  ) {
+    return ["Not Applicable"];
+  }
+  if (condition === "Resolved Acute Hospitalization") {
+    return ["Currently Active / <2 Years", "2-5 Years"];
+  }
+  if (condition === "Recurrent Non-Chronic Consultations") {
+    return ["Currently Active / <2 Years"];
+  }
+  if (
+    condition === "Cardiovascular Disease" ||
+    condition === "Chronic Kidney Disease" ||
+    condition === "Severe Chronic Respiratory Disease" ||
+    condition === "Severe Congenital Disorder" ||
+    condition === "Severe Liver Disease"
+  ) {
+    return status === "Controlled / Stable"
+      ? ["<2 Years / Active", "Currently Active / <2 Years"]
+      : ["Currently Active / <2 Years", "<2 Years / Active"];
+  }
+  if (
+    condition === "Cancer" ||
+    condition === "Iron-Deficiency Anemia" ||
+    condition === "Mental Health Condition" ||
+    condition === "Tuberculosis"
+  ) {
+    if (status === "Full Remission") {
+      return ["2-5 Years", ">5 Years"];
     }
-    updateData({ preExistingConditions: updated });
+    return ["Currently Active / <2 Years", "2-5 Years", ">5 Years"];
+  }
+  return [
+    "Not Applicable",
+    "Currently Active / <2 Years",
+    "<2 Years / Active",
+    "2-5 Years",
+    ">5 Years",
+  ];
+}
+
+export default function HealthInfoStep({
+  data,
+  updateData,
+  onNext,
+  onBack,
+}: HealthInfoStepProps) {
+  const heightM = Number(data.heightCm) / 100;
+  const weightKg = Number(data.weightKg);
+  const bmi =
+    heightM > 0 && weightKg > 0 ? weightKg / (heightM * heightM) : null;
+  const needsBiometricAudit =
+    data.biometricSource === "Self-Reported" &&
+    bmi !== null &&
+    (bmi < 16 || bmi >= 30);
+
+  const statusOptions = getStatusOptionsForCondition(data.primaryMedicalCondition);
+  const recencyOptions = getRecencyOptionsForCondition(
+    data.primaryMedicalCondition,
+    data.conditionControlStatus,
+  );
+
+  const handleConditionChange = (primaryMedicalCondition: string) => {
+    const validStatuses = getStatusOptionsForCondition(primaryMedicalCondition);
+    const nextStatus =
+      validStatuses.length === 1
+        ? validStatuses[0]
+        : validStatuses.includes(data.conditionControlStatus)
+          ? data.conditionControlStatus
+          : "";
+
+    const validRecencies = getRecencyOptionsForCondition(
+      primaryMedicalCondition,
+      nextStatus,
+    );
+    const nextRecency =
+      validRecencies.length === 1
+        ? validRecencies[0]
+        : validRecencies.includes(data.yearsSinceTreatmentOrRemission)
+          ? data.yearsSinceTreatmentOrRemission
+          : "";
+
+    const nextMeds =
+      primaryMedicalCondition === "None" && !data.maintenanceMedication
+        ? "No"
+        : data.maintenanceMedication;
+
+    updateData({
+      primaryMedicalCondition,
+      conditionControlStatus: nextStatus,
+      yearsSinceTreatmentOrRemission: nextRecency,
+      maintenanceMedication: nextMeds,
+    });
+  };
+
+  const handleStatusChange = (conditionControlStatus: string) => {
+    const validRecencies = getRecencyOptionsForCondition(
+      data.primaryMedicalCondition,
+      conditionControlStatus,
+    );
+    const nextRecency =
+      validRecencies.length === 1
+        ? validRecencies[0]
+        : validRecencies.includes(data.yearsSinceTreatmentOrRemission)
+          ? data.yearsSinceTreatmentOrRemission
+          : "";
+    updateData({
+      conditionControlStatus,
+      yearsSinceTreatmentOrRemission: nextRecency,
+    });
+  };
+
+  const handleSubmit = (event: React.FormEvent) => {
+    event.preventDefault();
+    onNext();
   };
 
   return (
     <form onSubmit={handleSubmit} className="space-y-6">
       <div>
-        <h3 className="text-xl font-semibold mb-2">Health Information</h3>
-        <p className="text-muted-foreground">Help us understand your health status</p>
+        <h3 className="text-xl font-semibold mb-2">Health &amp; Lifestyle Information</h3>
+        <p className="text-muted-foreground">
+          Provide your biometrics, medical history, and lifestyle details used for underwriting.
+        </p>
       </div>
 
-      <div className="space-y-6">
-        <div className="space-y-3">
-          <Label>Pre-existing Conditions</Label>
-          <p className="text-sm text-muted-foreground">Select all that apply</p>
-          <div className="grid grid-cols-1 gap-3" data-testid="checkbox-conditions">
-            {commonConditions.map((condition) => {
-              if (condition.isParent || (condition.subConditions && condition.subConditions.length > 0)) {
-                  return (
-                      <CollapsibleCategory 
-                          key={condition.name} 
-                          parentCondition={condition}
-                          data={data}
-                          toggleCondition={toggleCondition}
-                          otherConditionTexts={otherConditionTexts}
-                          handleOtherTextChange={handleOtherTextChange}
-                      />
-                  );
-              } 
-              
-              if (condition.name === GENERAL_OTHER_KEY) {
-                  return (
-                      <div 
-                          key={condition.name} 
-                          className={`flex flex-col space-y-2 p-3 rounded-lg border transition-colors 
-                              ${isGeneralOtherChecked ? 'bg-primary/10 border-primary/20 shadow-inner' : 'bg-white border-gray-200 hover:bg-gray-50'}`}
-                      >
-                          <div className="flex items-center space-x-3">
-                              <Checkbox
-                                  id={GENERAL_OTHER_KEY}
-                                  checked={isGeneralOtherChecked}
-                                  onCheckedChange={() => toggleCondition(GENERAL_OTHER_KEY)}
-                                  data-testid={`checkbox-general-other`}
-                              />
-                              <Label
-                                  htmlFor={GENERAL_OTHER_KEY}
-                                  className="font-medium capitalize text-gray-800 cursor-pointer"
-                              >
-                                  {condition.name}
-                              </Label>
-                          </div>
-                          {isGeneralOtherChecked && (
-                              <Input
-                                  placeholder={`Specify condition here...`}
-                                  value={otherConditionTexts[GENERAL_OTHER_KEY] || ''}
-                                  onChange={(e) => handleOtherTextChange(GENERAL_OTHER_KEY, e.target.value)}
-                                  className="w-full text-sm"
-                              />
-                          )}
-                      </div>
-                  );
-              }
-
-              const isSelected = (data?.preExistingConditions || []).includes(condition.name);
-              return (
-                <div 
-                  key={condition.name} 
-                  className={`flex items-center justify-between px-4 py-3 rounded-lg border shadow-sm transition-colors 
-                              ${isSelected ? 'bg-primary/10 text-primary border-primary/20' : 'bg-gray-50 text-gray-800 hover:bg-gray-100'}`}
-                >
-                  <Label 
-                    htmlFor={condition.name} 
-                    className="font-semibold capitalize cursor-pointer"
-                  >
-                    {condition.name}
-                  </Label>
-                  <Checkbox
-                    id={condition.name}
-                    checked={isSelected}
-                    onCheckedChange={() => toggleCondition(condition.name)}
-                    data-testid={`checkbox-${condition.name.replace(/\s/g, '-')}`}
-                  />
-                </div>
-              );
-            })}
-          </div>
-        </div>
-
+      <div className="grid gap-4 sm:grid-cols-2">
         <div className="space-y-2">
-          <Label htmlFor="currentMedications">Current Medications</Label>
-          <Textarea
-            id="currentMedications"
-            value={data.currentMedications}
-            onChange={(e) => updateData({ currentMedications: e.target.value })}
-            placeholder="List any medications you are currently taking..."
-            rows={3}
-            data-testid="textarea-medications"
-          />
-        </div>
-
-        <div className="space-y-2">
-          <Label htmlFor="healthDocuments">
-            Pertinent Health Documents <span className="text-muted-foreground">(optional)</span>
-          </Label>
+          <Label htmlFor="heightCm">Height (cm) *</Label>
           <Input
-            id="healthDocuments"
-            type="file"
-            accept=".pdf,.jpg,.jpeg,.png"
-            multiple
-            onChange={(event) => {
-              const files = Array.from(event.target.files ?? []).map((file) => ({
-                name: file.name,
-                type: file.type,
-                size: file.size,
-              }));
-              updateData({ healthDocuments: files });
-            }}
+            id="heightCm"
+            type="number"
+            min="100"
+            max="250"
+            step="0.1"
+            placeholder="e.g. 165.0"
+            value={data.heightCm}
+            onChange={(event) => updateData({ heightCm: event.target.value })}
+            required
+            data-testid="input-height"
           />
-          <p className="text-xs text-muted-foreground">
-            You may attach medical records, laboratory results, or other documents that help support your application. PDF, JPG, JPEG, and PNG files are accepted.
-          </p>
-          {(data.healthDocuments?.length ?? 0) > 0 && (
-            <p className="text-xs text-muted-foreground">
-              {data.healthDocuments?.length} document{data.healthDocuments?.length === 1 ? "" : "s"} selected.
-            </p>
-          )}
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="weightKg">Weight (kg) *</Label>
+          <Input
+            id="weightKg"
+            type="number"
+            min="25"
+            max="250"
+            step="0.1"
+            placeholder="e.g. 58.5"
+            value={data.weightKg}
+            onChange={(event) => updateData({ weightKg: event.target.value })}
+            required
+            data-testid="input-weight"
+          />
         </div>
 
-        <div className="grid grid-cols-2 gap-4">
-          <div className="space-y-2">
-            <Label htmlFor="height">Height (cm) *</Label>
-            <Input
-              id="height"
-              value={data.height || ''}
-              onChange={(e) => updateData({ height: e.target.value })}
-              placeholder="e.g. 170"
-              data-testid="input-height"
-              required
-            />
+        {bmi !== null && Number.isFinite(bmi) && (
+          <div className="sm:col-span-2 rounded-md border bg-muted/50 px-4 py-2.5 text-sm flex flex-wrap items-center justify-between gap-2">
+            <span>
+              Calculated BMI:{" "}
+              <strong className="text-foreground">{bmi.toFixed(2)} kg/m²</strong>
+            </span>
+            {needsBiometricAudit && (
+              <span className="text-xs text-amber-700 font-medium">
+                Note: Self-reported BMI outside 16.0–29.9 may require UST Health Service verification.
+              </span>
+            )}
           </div>
+        )}
 
-          <div className="space-y-2">
-            <Label htmlFor="weight">Weight (kg) *</Label>
-            <Input
-              id="weight"
-              value={data.weight || ''}
-              onChange={(e) => updateData({ weight: e.target.value })}
-              placeholder="e.g. 65"
-              data-testid="input-weight"
-              required
-            />
-          </div>
-        </div>
-
-
-        <div className="space-y-3">
-          <Label>Smoking Habits *</Label>
-          <div className="max-w-sm">
-            <Select value={data.smokingHabits || ''} onValueChange={(v) => updateData({ smokingHabits: v })}>
-              <SelectTrigger>
-                <SelectValue placeholder="Select smoking habit" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="none">None</SelectItem>
-                <SelectItem value="light">Light (1-10 cigarettes/week)</SelectItem>
-                <SelectItem value="moderate">Moderate (10-20 cigarettes/week)</SelectItem>
-                <SelectItem value="heavy">Heavy (20+ cigarettes/week)</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-        </div>
-
-        <div className="space-y-3">
-          <Label>Alcohol Consumption *</Label>
-          <div className="max-w-sm">
-            <Select value={data.alcoholConsumption || ''} onValueChange={(v) => updateData({ alcoholConsumption: v as any })}>
-              <SelectTrigger>
-                <SelectValue placeholder="Select alcohol consumption" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="none">None</SelectItem>
-                <SelectItem value="occasional">Occasional (1-4 drinks/week)</SelectItem>
-                <SelectItem value="heavy">Heavy (5+ drinks/week)</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-        </div>
-
-        <div className="space-y-3">
-          <Label>Substance Use *</Label>
-          <div className="max-w-sm">
-            <Select value={data.substanceUse || 'none'} onValueChange={(v) => updateData({ substanceUse: v as any })}>
-              <SelectTrigger>
-                <SelectValue placeholder="Select substance use" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="none">None</SelectItem>
-                <SelectItem value="occasional">Occasional</SelectItem>
-                <SelectItem value="heavy">Heavy</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-        </div>
-
-        <div className="space-y-3">
-          <Label>Lifestyle Habits</Label>
-          <div className="max-w-md">
-            <Select value={data.lifestyle || ''} onValueChange={(v) => updateData({ lifestyle: v })}>
-              <SelectTrigger>
-                <SelectValue placeholder="Select lifestyle activity" />
-              </SelectTrigger>
-              <SelectContent>
-                {[
-                  "None",
-                  "Skateboarding",
-                  "Mountain Hiking",
-                  "Surfing",
-                  "Waterskiing",
-                  "Bungee Jumping",
-                  "Paragliding",
-                  "BMX",
-                  "Parkour",
-                  "Rappelling",
-                  "Rock Climbing",
-                  "Other",
-                ].map((opt) => (
-                  <SelectItem key={opt} value={opt}>{opt}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-        </div>
+        <SelectField
+          id="biometricSource"
+          label="Biometric Source"
+          value={data.biometricSource}
+          options={["UST Health Service Record", "Self-Reported"]}
+          onChange={(biometricSource) => updateData({ biometricSource })}
+        />
+        <SelectField
+          id="primaryMedicalCondition"
+          label="Primary Medical Condition"
+          value={data.primaryMedicalCondition}
+          options={medicalConditions}
+          onChange={handleConditionChange}
+        />
+        <SelectField
+          id="conditionControlStatus"
+          label="Condition Control Status"
+          value={data.conditionControlStatus}
+          options={statusOptions}
+          onChange={handleStatusChange}
+          disabled={statusOptions.length === 1}
+        />
+        <SelectField
+          id="maintenanceMedication"
+          label="Maintenance Medication"
+          value={data.maintenanceMedication}
+          options={["No", "Yes"]}
+          onChange={(maintenanceMedication) =>
+            updateData({
+              maintenanceMedication: maintenanceMedication as ApplicationData["maintenanceMedication"],
+            })
+          }
+        />
+        <SelectField
+          id="yearsSinceTreatmentOrRemission"
+          label="Years Since Treatment or Remission"
+          value={data.yearsSinceTreatmentOrRemission}
+          options={recencyOptions}
+          onChange={(yearsSinceTreatmentOrRemission) =>
+            updateData({ yearsSinceTreatmentOrRemission })
+          }
+          disabled={recencyOptions.length === 1}
+        />
+        <SelectField
+          id="prior1YrOutpatientConsults"
+          label="Prior 1-Year Outpatient Consults"
+          value={data.prior1YrOutpatientConsults}
+          options={Array.from({ length: 9 }, (_, index) => String(index))}
+          onChange={(prior1YrOutpatientConsults) =>
+            updateData({ prior1YrOutpatientConsults })
+          }
+        />
+        <SelectField
+          id="prior2YrHospitalizations"
+          label="Prior 2-Year Hospitalizations"
+          value={data.prior2YrHospitalizations}
+          options={["0", "1", "2", "3"]}
+          onChange={(prior2YrHospitalizations) => updateData({ prior2YrHospitalizations })}
+        />
+        <SelectField
+          id="tobaccoOrVapeUse"
+          label="Tobacco or Vape Use"
+          value={data.tobaccoOrVapeUse}
+          options={[
+            "None",
+            "Occasional / Light",
+            "Current Regular Smoker / Vaper",
+          ]}
+          onChange={(tobaccoOrVapeUse) => updateData({ tobaccoOrVapeUse })}
+        />
+        <SelectField
+          id="alcoholUse"
+          label="Alcohol Use"
+          value={data.alcoholUse}
+          options={["None", "Occasional / Social", "Regular / Heavy"]}
+          onChange={(alcoholUse) => updateData({ alcoholUse })}
+        />
+        <SelectField
+          id="nonPrescribedNarcoticsUse"
+          label="Non-Prescribed Narcotics Use"
+          value={data.nonPrescribedNarcoticsUse}
+          options={["No", "Yes"]}
+          onChange={(nonPrescribedNarcoticsUse) =>
+            updateData({
+              nonPrescribedNarcoticsUse: nonPrescribedNarcoticsUse as ApplicationData["nonPrescribedNarcoticsUse"],
+            })
+          }
+        />
       </div>
 
-      <div className="flex justify-between pt-4 gap-3">
+      <div className="flex justify-between gap-3 pt-4">
         <Button type="button" variant="outline" onClick={onBack} data-testid="button-back">
           Back
         </Button>

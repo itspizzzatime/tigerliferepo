@@ -1,15 +1,31 @@
-import info from "../../../data/info.json";
+"use client";
+
+import { useEffect, useState } from "react";
+import { getUserProfileByEmail } from "@/app/actions";
 
 export function useUserProfile(userEmail: string | null | undefined) {
-  const profiles = Object.values(info.profiles);
+  const [userProfile, setUserProfile] = useState<any | null>(null);
 
-  const userProfile = userEmail
-    ? profiles.find((profile) => profile.email === userEmail)
-    : profiles.length > 0
-      ? profiles[profiles.length - 1]
-      : null;
+  useEffect(() => {
+    let mounted = true;
+    getUserProfileByEmail(userEmail)
+      .then((profile) => {
+        if (mounted) {
+          setUserProfile(profile);
+        }
+      })
+      .catch(() => {
+        if (mounted) setUserProfile(null);
+      });
+    return () => {
+      mounted = false;
+    };
+  }, [userEmail]);
 
-  const displayName = (userProfile as any)?.fullName || userEmail || "Guest";
+  const displayName =
+    userProfile?.email ||
+    userEmail ||
+    (userProfile?.collegeFaculty ? `${userProfile.collegeFaculty} Student` : "Student");
 
   return { userProfile, displayName };
 }

@@ -1,6 +1,6 @@
 import { Badge } from "@/components/ui/badge";
 import { PawPrint } from "lucide-react";
-import { BRAND } from "./data/dashboardDemoData";
+import { BRAND } from "@/lib/brand";
 
 export default function DashboardHeader() {
   return (

@@ -122,98 +122,59 @@ function boolFeatureFromList(list: any[], keywords: string[]): number {
 }
 
 export function computePremiumFromCoeffs(input: Input): number {
-  // Build feature values and accumulate
-  let sum = intercept;
+  const stateModels = {
+    1: { intercept: -434.12296570675574, age: 18.857835491194304, sex: 32.29556089999804, bmi: 7.967672175019787, med: 74.95576755407387, consult: 53.13212555780685, hosp: 163.45335930699764, maint: 502.56045862988697, tob: -4.8064639939200084 },
+    2: { intercept: -538.3576403195613, age: 24.92586963883796, sex: 40.34183847408125, bmi: 24.999161282670393, med: 93.22295345245726, consult: 77.6267256367911, hosp: 376.8135963665194, maint: 1009.5337035112851, tob: 87.8166439186879 },
+    3: { intercept: -1607.1211037719095, age: 49.0173657265674, sex: 82.48333100102084, bmi: 64.67267095166768, med: 295.17707080417244, consult: 99.91841730120501, hosp: 483.1649396154539, maint: 2024.0927393833967, tob: 298.28003422381977 },
+  } as const;
 
-  const age = input.age ?? computeAgeFromDOB(input.dateOfBirth) ?? 0;
+  const age = Number(input.age ?? computeAgeFromDOB(input.dateOfBirth)) || 0;
   const weight = Number(input.weight) || 0;
   const height = Number(input.height) || 0;
-  const bmi = (weight && height) ? (weight / Math.pow(height / 100, 2)) : (Number(input.BMI) || 0);
-  const famIncome = parseIncomeOption(input.annualGrossIncome ?? input.familyAnnualIncome);
+  const bmi = weight && height
+    ? weight / Math.pow(height / 100, 2)
+    : Number(input.BMI) || 0;
+  const pre = Array.isArray(input.preExistingConditions)
+    ? input.preExistingConditions
+    : (input.preExistingConditions ? [input.preExistingConditions] : []);
+  const conditionText = pre.join(" ").toLowerCase();
 
-  // Numeric features
-  if (coefMap['Age']) sum += coefMap['Age'] * age;
-  if (coefMap['Weight']) sum += coefMap['Weight'] * weight;
-  if (coefMap['Height']) sum += coefMap['Height'] * height;
-  if (coefMap['BMI']) sum += coefMap['BMI'] * bmi;
-  if (coefMap['Family Annual Income']) sum += coefMap['Family Annual Income'] * famIncome;
+  let stateCode = 1;
+  if (
+    /cancer|cardio|cardiovascular|heart|kidney|tuberculosis|down syndrome|sickle|severe|critical/.test(conditionText)
+  ) stateCode = 3;
+  else if (
+    /diabetes|hypertension|asthma|thyroid|congenital|maintenance|chronic/.test(conditionText)
+  ) stateCode = 2;
+  if ((bmi >= 35 || bmi < 16) && stateCode < 3) stateCode = 3;
+  else if ((bmi >= 30 || bmi < 18.5) && stateCode < 2) stateCode = 2;
 
-  // Pre-existing conditions mapping — best-effort by keyword
-  const pre = Array.isArray(input.preExistingConditions) ? input.preExistingConditions : (input.preExistingConditions ? [input.preExistingConditions] : []);
-  if (coefMap['Cardiovascular Diseases']) sum += coefMap['Cardiovascular Diseases'] * boolFeatureFromList(pre, ['cardio', 'cardiovascular', 'heart']);
-  if (coefMap['Hypertension']) sum += coefMap['Hypertension'] * boolFeatureFromList(pre, ['hypertens', 'hypertension']);
-  if (coefMap['High Cholesterol']) sum += coefMap['High Cholesterol'] * boolFeatureFromList(pre, ['cholesterol', 'cholest']);
-  if (coefMap['Chronic Kidney Disease']) sum += coefMap['Chronic Kidney Disease'] * boolFeatureFromList(pre, ['kidney']);
-  if (coefMap['Diabetes']) sum += coefMap['Diabetes'] * boolFeatureFromList(pre, ['diabet']);
-  if (coefMap['Mental Health Disorder']) sum += coefMap['Mental Health Disorder'] * boolFeatureFromList(pre, ['mental', 'depress', 'anxiety']);
+  const model = stateModels[stateCode as keyof typeof stateModels];
+  const sexFemale = String(input.sex || "").toLowerCase() === "female" ? 1 : 0;
+  const medSeverity = Number(input.S_med) || (pre.length ? Math.min(6.5, pre.length * 2) : 1);
+  const consultations = Number(input.priorOutpatientConsults) || 0;
+  const hospitalizations = Number(input.priorHospitalizations) || 0;
+  const maintenanceMed = /maintenance|daily|ongoing|yes/i.test(String(input.currentMedications || "")) ? 1 : 0;
+  const tobaccoCode = /heavy|moderate|yes|regular/.test(String(input.smokingHabits || input.tobaccoUse || "").toLowerCase()) ? 1 : 0;
 
-  // Frequency Claim: if user has claimFrequency or recentClaims numeric
-  const freq = Number(input.frequencyClaim ?? input.claimFrequency ?? input.recentClaims) || 0;
-  if (coefMap['Frequency Claim']) sum += coefMap['Frequency Claim'] * freq;
+  const annualExpectedClaim =
+    model.intercept +
+    model.age * age +
+    model.sex * sexFemale +
+    model.bmi * bmi +
+    model.med * medSeverity +
+    model.consult * consultations +
+    model.hosp * hospitalizations +
+    model.maint * maintenanceMed +
+    model.tob * tobaccoCode;
 
-  // Parent occupations
-  const father = (input.fatherOccupation || '').toString();
-  const mother = (input.motherOccupation || '').toString();
-  for (const key of Object.keys(coefMap)) {
-    if (key.startsWith('Father Occupation_')) {
-      const suffix = key.replace('Father Occupation_', '');
-      if (father.toLowerCase().includes(suffix.toLowerCase())) sum += coefMap[key] * 1;
-    }
-    if (key.startsWith('Mother Occupation_')) {
-      const suffix = key.replace('Mother Occupation_', '');
-      if (mother.toLowerCase().includes(suffix.toLowerCase())) sum += coefMap[key] * 1;
-    }
-  }
+  const tier = String(input.planTier || input.selectedPlanTier || "Standard").toLowerCase();
+  const avFactor = tier === "basic" ? 0.70 : tier === "plus" ? 0.85 : 0.80;
+  const cobDiscount = input.cobDiscount === undefined ? 0.12 : Number(input.cobDiscount);
+  const riderPremium = Number(input.riderPremium) || (input.activeRiderCount ? Number(input.activeRiderCount) * 450 : 0);
+  const trendFactor = 1.09;
 
-  // Family income class: infer from numeric family income
-  // Simple bucketing: (these thresholds are heuristic)
-  const inc = famIncome;
-  if (inc > 1000000 && coefMap['Family Income Class_Rich']) sum += coefMap['Family Income Class_Rich'] * 1;
-  else if (inc > 600000 && coefMap['Family Income Class_Upper income']) sum += coefMap['Family Income Class_Upper income'] * 1;
-  else if (inc > 300000 && coefMap['Family Income Class_Upper middle income']) sum += coefMap['Family Income Class_Upper middle income'] * 1;
-  else if (inc > 100000 && coefMap['Family Income Class_Middle Middle class']) sum += coefMap['Family Income Class_Middle Middle class'] * 1;
-  else if (coefMap['Family Income Class_Low middle income']) sum += coefMap['Family Income Class_Low middle income'] * 1;
-
-  // Cancer and other specific chronic conditions checks
-  if (coefMap['Cancer_Thyroid Cancer']) sum += coefMap['Cancer_Thyroid Cancer'] * boolFeatureFromList(pre, ['thyroid']);
-  if (coefMap['Chronic Respiratory Disease_Mild Asthma']) sum += coefMap['Chronic Respiratory Disease_Mild Asthma'] * boolFeatureFromList(pre, ['asthma']);
-  if (coefMap['Chronic Respiratory Disease_Tuberculosis']) sum += coefMap['Chronic Respiratory Disease_Tuberculosis'] * boolFeatureFromList(pre, ['tuberculosis', 'tb']);
-
-  // Congenital disorders
-  if (coefMap['Congenital Disorder_Down Syndrome']) sum += coefMap['Congenital Disorder_Down Syndrome'] * boolFeatureFromList(pre, ['down']);
-  if (coefMap['Congenital Disorder_Heart Defect']) sum += coefMap['Congenital Disorder_Heart Defect'] * boolFeatureFromList(pre, ['congenital', 'heart defect']);
-  if (coefMap['Congenital Disorder_Other']) sum += coefMap['Congenital Disorder_Other'] * 0; // can't infer
-  if (coefMap['Congenital Disorder_Sickle Cell Disease']) sum += coefMap['Congenital Disorder_Sickle Cell Disease'] * boolFeatureFromList(pre, ['sickle']);
-
-  // Alcohol consumption mapping
-  const alc = (input.alcoholConsumption || '').toString().toLowerCase();
-  if (alc.includes('none') || alc.includes('nondrink')) {
-    if (coefMap['Alcohol Consumption_Nondrinker']) sum += coefMap['Alcohol Consumption_Nondrinker'] * 1;
-  } else if (alc.includes('occasion')) {
-    if (coefMap['Alcohol Consumption_Occasional']) sum += coefMap['Alcohol Consumption_Occasional'] * 1;
-  }
-
-  // Tobacco / smoking mapping
-  const smoke = (input.smokingHabits || input.tobaccoUse || '').toString().toLowerCase();
-  if (smoke.includes('none') || smoke.includes('non')) {
-    if (coefMap['Tobacco Use_Nonsmoker']) sum += coefMap['Tobacco Use_Nonsmoker'] * 1;
-  } else if (smoke.includes('light') || smoke.includes('occas') || smoke.includes('regular') || smoke.includes('heavy')) {
-    if (coefMap['Tobacco Use_Light']) sum += coefMap['Tobacco Use_Light'] * 1;
-  }
-
-  // Lifestyle habits
-  const life = (input.lifestyle || '').toString();
-  for (const key of Object.keys(coefMap)) {
-    if (key.startsWith('Lifestyle Habits_')) {
-      const suffix = key.replace('Lifestyle Habits_', '');
-      if (life.toLowerCase().includes(suffix.toLowerCase())) sum += coefMap[key] * 1;
-    }
-  }
-
-  // Eligibility_Standard: if input.eligibility === 'Standard' or checkEligibility returns Standard
-  if (input.eligibility === 'Standard' || String(input.eligibility).toLowerCase() === 'standard') {
-    if (coefMap['Eligibility_Standard']) sum += coefMap['Eligibility_Standard'] * 1;
-  }
-
-  return Math.max(0, sum);
+  const purePremium = Math.max(0, annualExpectedClaim);
+  const grossPremium = (purePremium * trendFactor / avFactor) * (1 - cobDiscount) + riderPremium;
+  return Math.round(Math.max(0, grossPremium / 12) * 100) / 100;
 }

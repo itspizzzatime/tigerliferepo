@@ -115,6 +115,8 @@ export default function PremiumCalculator() {
   const [smokingHabits, setSmokingHabits] = useState<string>("none");
   const [alcoholConsumption, setAlcoholConsumption] = useState<string>("none");
   const [substanceUse, setSubstanceUse] = useState<string>("none");
+  const [sex, setSex] = useState<string>("male");
+  const [planTier, setPlanTier] = useState<string>("Standard");
   const [personalPremium, setPersonalPremium] = useState<number | null>(null);
   const [personalLoading, setPersonalLoading] = useState(false);
   const [personalError, setPersonalError] = useState<string | null>(null);
@@ -162,6 +164,8 @@ export default function PremiumCalculator() {
         smokingHabits: smokingHabits,
         alcoholConsumption: alcoholConsumption,
         substanceUse: substanceUse,
+        sex,
+        planTier,
       };
       const val = computePremiumFromCoeffs(input as any);
       setPersonalPremium(val);
@@ -238,6 +242,21 @@ export default function PremiumCalculator() {
                     <option value="300k_600k">₱300k – ₱600k</option>
                     <option value="600k_1m">₱600k – ₱1M</option>
                     <option value="over_1m">Over ₱1M</option>
+                  </Select>
+                </div>
+                <div>
+                  <label className="text-sm font-medium text-gray-700">Sex</label>
+                  <Select value={sex} onChange={setSex}>
+                    <option value="male">Male</option>
+                    <option value="female">Female</option>
+                  </Select>
+                </div>
+                <div>
+                  <label className="text-sm font-medium text-gray-700">Plan Tier</label>
+                  <Select value={planTier} onChange={setPlanTier}>
+                    <option value="Basic">Basic</option>
+                    <option value="Standard">Standard</option>
+                    <option value="Plus">Plus</option>
                   </Select>
                 </div>
               </div>
