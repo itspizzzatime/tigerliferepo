@@ -1,6 +1,20 @@
 import type { ApplicationData } from "../../ApplicationModal";
 
 export type EligibilityResult = "Decline" | "Conditional" | "Standard";
+export type UnderwritingInput = Pick<
+  ApplicationData,
+  | "age"
+  | "heightCm"
+  | "weightKg"
+  | "primaryMedicalCondition"
+  | "conditionControlStatus"
+  | "yearsSinceTreatmentOrRemission"
+  | "tobaccoOrVapeUse"
+  | "alcoholUse"
+  | "nonPrescribedNarcoticsUse"
+  | "dpaConsent"
+  | "under18GuardianConsent"
+>;
 
 const LINKED_BMI_CONDITIONS = new Set([
   "Diabetes",
@@ -82,7 +96,7 @@ function getBmiScore(bmi: number): number {
   return 9;
 }
 
-export function evaluateUnderwriting(data: ApplicationData): {
+export function evaluateUnderwriting(data: UnderwritingInput): {
   result: EligibilityResult;
   sMed: number;
   stateCode: 1 | 2 | 3 | 4;

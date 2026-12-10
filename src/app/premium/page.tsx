@@ -18,18 +18,33 @@ import CancelSubscriptionCard from "@/components/accepted/components/CancelSubsc
 
 export default function PremiumPage() {
   const router = useRouter();
-  const { user, logout } = useAuth();
+  const { user, logout, isLoading: authLoading } = useAuth();
   const [showTerms, setShowTerms] = useState(false);
   const [showClaim, setShowClaim] = useState(false);
   const [showPay, setShowPay] = useState(false);
   const [showCancelDialog, setShowCancelDialog] = useState(false);
 
-  const { userProfile, displayName } = useUserProfile(user?.email);
-  const { monthlyPremium, monthlyLoading } = usePremiumCalculation(userProfile);
+  const {
+    userProfile,
+    displayName,
+    isLoading: profileLoading,
+  } = useUserProfile(user?.email);
+  const {
+    monthlyPremium,
+    expectedGrossClaimCost,
+    expectedNetClaimCost,
+    calculationError,
+    monthlyLoading,
+  } = usePremiumCalculation(userProfile);
 
   const handleProfileSettings = () => {
     alert("Profile settings page coming soon!");
   };
+
+  const premiumMessage =
+    !authLoading && !profileLoading && user?.email && !userProfile
+      ? "No application was found for this account. Apply for coverage to see your monthly premium."
+      : calculationError;
 
   const handleAppointments = () => {
     alert("Appointments page coming soon!");
@@ -57,7 +72,10 @@ export default function PremiumPage() {
         <WelcomeHeader displayName={displayName} />
         <PremiumOverviewCard
           monthlyPremium={monthlyPremium}
-          monthlyLoading={monthlyLoading}
+          expectedGrossClaimCost={expectedGrossClaimCost}
+          expectedNetClaimCost={expectedNetClaimCost}
+          calculationError={premiumMessage}
+          monthlyLoading={authLoading || profileLoading || monthlyLoading}
           onPay={() => setShowPay(true)}
         />
         <QuickActionsCard

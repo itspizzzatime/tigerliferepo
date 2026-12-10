@@ -11,6 +11,9 @@ import { BRAND } from "@/lib/brand";
 
 interface PremiumOverviewCardProps {
   monthlyPremium: number | null;
+  expectedGrossClaimCost: number | null;
+  expectedNetClaimCost: number | null;
+  calculationError: string | null;
   monthlyLoading: boolean;
   onPay: () => void;
 }
@@ -24,6 +27,9 @@ function formatPHP(amount: number) {
 
 export default function PremiumOverviewCard({
   monthlyPremium,
+  expectedGrossClaimCost,
+  expectedNetClaimCost,
+  calculationError,
   monthlyLoading,
   onPay,
 }: PremiumOverviewCardProps) {
@@ -84,9 +90,45 @@ export default function PremiumOverviewCard({
           </p>
           <p className="text-sm opacity-90 mt-3">per month</p>
         </div>
+        <div className="mt-4 grid gap-3 rounded-lg border bg-muted/30 px-4 py-3 text-center sm:grid-cols-2">
+          <div>
+            <p className="text-sm text-muted-foreground">
+              MLR expected gross claims · policy term
+            </p>
+            <p className="mt-1 text-xl font-semibold text-tiger-brown">
+              {monthlyLoading
+                ? "Calculating…"
+                : expectedGrossClaimCost === null
+                  ? "N/A"
+                  : formatPHP(expectedGrossClaimCost)}
+            </p>
+          </div>
+          <div>
+            <p className="text-sm text-muted-foreground">
+              Expected net covered claims · policy term
+            </p>
+            <p className="mt-1 text-xl font-semibold text-tiger-brown">
+              {monthlyLoading
+                ? "Calculating…"
+                : expectedNetClaimCost === null
+                  ? "N/A"
+                  : formatPHP(expectedNetClaimCost)}
+            </p>
+          </div>
+          <p className="text-xs text-muted-foreground sm:col-span-2">
+            Deterministic MLR expected values with configured monthly risk-state
+            transitions; not a Monte Carlo tail-risk estimate.
+          </p>
+          {calculationError && (
+            <p role="alert" className="mt-2 text-sm text-destructive">
+              {calculationError}
+            </p>
+          )}
+        </div>
         <div className="mt-4 flex justify-center">
           <Button
             onClick={onPay}
+            disabled={monthlyPremium === null || monthlyLoading}
             className="bg-primary hover:bg-primary/90 text-primary-foreground"
           >
             Pay Premium

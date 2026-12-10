@@ -1,180 +1,296 @@
-// Coefficients-based premium calculator (fallback / explicit model)
-// This file encodes the coefficients you provided and exposes a helper
-// `computePremiumFromCoeffs(input)` which accepts a plain user-data object
-// and returns a numeric premium (annual).
-//
-// Notes / assumptions:
-// - Some features are one-hot encoded (e.g. Father Occupation_Construction).
-//   We map common input fields (fatherOccupation, motherOccupation, lifestyle,
-//   smokingHabits, alcoholConsumption, annualGrossIncome token) to those one-hot
-//   columns where possible.
-// - For disease flags we look for matching tokens inside `preExistingConditions`.
-// - For BMI we compute from height (cm) and weight (kg) when both available.
-// - Family Annual Income is expected as either a numeric value or a token like
-//   `100k_300k`; we convert tokens to mean numeric values.
+import type { ApplicationData } from "@/components/ApplicationModal";
+import { evaluateUnderwriting } from "@/components/steps/utils/eligibility";
 
-type Input = Record<string, any>;
+type PricingInput = Pick<
+  ApplicationData,
+  | "age"
+  | "sex"
+  | "heightCm"
+  | "weightKg"
+  | "primaryMedicalCondition"
+  | "conditionControlStatus"
+  | "yearsSinceTreatmentOrRemission"
+  | "maintenanceMedication"
+  | "prior1YrOutpatientConsults"
+  | "prior2YrHospitalizations"
+  | "tobaccoOrVapeUse"
+  | "alcoholUse"
+  | "nonPrescribedNarcoticsUse"
+  | "dpaConsent"
+  | "under18GuardianConsent"
+  | "selectedPlanTier"
+  | "policyTerm"
+  | "philHealthKonsultaActive"
+  | "parentHmoDependent"
+  | "hazardousHobbyRiderRequested"
+  | "maternityRiderRequested"
+>;
 
-const intercept = 1219.9195944332582;
+export interface PricingQuote {
+  stateLabel: string;
+  termMonths: number;
+  expectedGrossClaimCost: number;
+  expectedNetClaimCost: number;
+  grossPremium: number;
+  monthlyPremium: number;
+}
 
-const coefMap: Record<string, number> = {
-  "Unnamed: 0": -0.018497,
-  "Age": 23.620423,
-  "Weight": -13.280556,
-  "Height": 10.052769,
-  "BMI": 36.094835,
-  "Family Annual Income": 0.000006,
-  "Cardiovascular Diseases": 1179.404491,
-  "Hypertension": 451.672323,
-  "High Cholesterol": -42.219751,
-  "Chronic Kidney Disease": -52.497134,
-  "Diabetes": 461.619756,
-  "Mental Health Disorder": 24.240823,
-  "Frequency Claim": 580.998331,
-  "Father Occupation_Construction": -66.069796,
-  "Father Occupation_Education": 23.085631,
-  "Father Occupation_Healthcare": 19.702253,
-  "Father Occupation_Manufacturing": 3.003336,
-  "Father Occupation_Military": -230.604968,
-  "Father Occupation_Other": 81.677102,
-  "Father Occupation_Retail": -13.125868,
-  "Father Occupation_Software and IT": -20.458802,
-  "Father Occupation_Transportation": 33.097347,
-  "Father Occupation_Unemployed": 175.747715,
-  "Mother Occupation_Construction": 25.304706,
-  "Mother Occupation_Education": -8.989493,
-  "Mother Occupation_Healthcare": 0.399458,
-  "Mother Occupation_Manufacturing": 22.739463,
-  "Mother Occupation_Military": 64.081255,
-  "Mother Occupation_Other": -10.139388,
-  "Mother Occupation_Retail": -19.263461,
-  "Mother Occupation_Software and IT": -57.145298,
-  "Mother Occupation_Transportation": -78.426238,
-  "Mother Occupation_Unemployed": 92.809289,
-  "Family Income Class_Low middle income": 56.43668,
-  "Family Income Class_Middle Middle class": 15.808936,
-  "Family Income Class_Rich": 228.195975,
-  "Family Income Class_Upper income": 65.840056,
-  "Family Income Class_Upper middle income": 50.471762,
-  "Cancer_Thyroid Cancer": 1182.241799,
-  "Chronic Respiratory Disease_Mild Asthma": 464.657329,
-  "Chronic Respiratory Disease_Tuberculosis": 751.139374,
-  "Congenital Disorder_Down Syndrome": 82.793883,
-  "Congenital Disorder_Heart Defect": -160.597599,
-  "Congenital Disorder_Other": 159.604518,
-  "Congenital Disorder_Sickle Cell Disease": 215.011948,
-  "Alcohol Consumption_Nondrinker": -347.214859,
-  "Alcohol Consumption_Occasional": -275.209208,
-  "Tobacco Use_Light": -628.338798,
-  "Tobacco Use_Nonsmoker": -566.097144,
-  "Lifestyle Habits_Bungee Jumping": 202.919396,
-  "Lifestyle Habits_Mountain Hiking": 15.113239,
-  "Lifestyle Habits_Other": 118.717954,
-  "Lifestyle Habits_Paragliding": 146.474905,
-  "Lifestyle Habits_Parkour": 84.224955,
-  "Lifestyle Habits_Rapelling": 297.549939,
-  "Lifestyle Habits_Rock Climbing": -154.526928,
-  "Lifestyle Habits_Skateboarding": 27.640902,
-  "Lifestyle Habits_Surfing": 158.280916,
-  "Lifestyle Habits_Waterskiing": 35.379678,
-  "Eligibility_Standard": -11.672492,
+type MlrCoefficients = {
+  intercept: number;
+  age: number;
+  sexFemale: number;
+  bmi: number;
+  sMed: number;
+  outpatientConsults: number;
+  hospitalizations: number;
+  maintenanceMedication: number;
+  tobacco: number;
 };
 
-function parseIncomeOption(token: any): number {
-  if (!token) return 0;
-  if (typeof token === 'number') return token;
-  if (typeof token === 'string') {
-    if (token === 'under_100k' || token === '0') return 50000;
-    if (token === '>1000000' || token === 'over_1m') return 1500000;
-    // tokens like 100k_300k or 600k_1000000
-    const parts = token.split('_');
-    if (parts.length === 2) {
-      const a = Number(parts[0].replace(/[^0-9]/g, ''));
-      const b = Number(parts[1].replace(/[^0-9]/g, ''));
-      if (Number.isFinite(a) && Number.isFinite(b)) return (a + b) / 2;
-    }
-    // try numeric extraction
-    const n = Number(token.replace(/[^0-9]/g, ''));
-    return Number.isFinite(n) ? n : 0;
+const MLR_COEFFICIENTS: Record<1 | 2 | 3, MlrCoefficients> = {
+  1: {
+    intercept: -434.12296570675574,
+    age: 18.857835491194304,
+    sexFemale: 32.29556089999804,
+    bmi: 7.967672175019787,
+    sMed: 74.95576755407387,
+    outpatientConsults: 53.13212555780685,
+    hospitalizations: 163.45335930699764,
+    maintenanceMedication: 502.56045862988697,
+    tobacco: -4.8064639939200084,
+  },
+  2: {
+    intercept: -538.3576403195613,
+    age: 24.92586963883796,
+    sexFemale: 40.34183847408125,
+    bmi: 24.999161282670393,
+    sMed: 93.22295345245726,
+    outpatientConsults: 77.6267256367911,
+    hospitalizations: 376.8135963665194,
+    maintenanceMedication: 1009.5337035112851,
+    tobacco: 87.8166439186879,
+  },
+  3: {
+    intercept: -1607.1211037719095,
+    age: 49.017365726567405,
+    sexFemale: 82.48333100102084,
+    bmi: 64.67267095166768,
+    sMed: 295.17707080417244,
+    outpatientConsults: 99.91841730120501,
+    hospitalizations: 483.1649396154539,
+    maintenanceMedication: 2024.0927393833967,
+    tobacco: 298.28003422381977,
+  },
+};
+
+const MONTHLY_STATE_TRANSITIONS = [
+  [0.985, 0.013, 0.0018, 0.0002],
+  [0.015, 0.968, 0.0155, 0.0015],
+  [0.002, 0.022, 0.964, 0.012],
+  [0, 0, 0, 1],
+] as const;
+
+const MLR_MIN_MONTHLY_COST = 1;
+const R4_PROXY_MULTIPLIER = 2.5;
+const TREND_FACTOR = 1.09;
+const AV_BY_PLAN: Record<string, number> = {
+  basic: 0.7,
+  standard: 0.8,
+  plus: 0.85,
+};
+const RISK_MARGIN = 0.05;
+const FIXED_ADMIN_ANNUAL = 350;
+const VARIABLE_EXPENSE_RATIO = 0.12;
+const PROFIT_MARGIN_RATIO = 0.05;
+const ANNUAL_RIDER_COST = 450;
+
+function numberValue(value: string, label: string): number {
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed)) {
+    throw new Error(`${label} must be a valid number.`);
   }
-  return 0;
+  return parsed;
 }
 
-function computeAgeFromDOB(dob: string | undefined): number {
-  if (!dob) return 0;
-  try {
-    const d = new Date(dob);
-    if (Number.isNaN(d.getTime())) return 0;
-    const diff = Date.now() - d.getTime();
-    return Math.floor(diff / (1000 * 60 * 60 * 24 * 365.25));
-  } catch (e) {
-    return 0;
+function getTermMonths(policyTerm: string): number {
+  const term = policyTerm.trim().toLowerCase();
+  if (term.includes("semester") || term.includes("half")) return 6;
+  if (term.includes("quarter")) return 3;
+  if (term.includes("annual") || term.includes("year")) return 12;
+
+  const numericTerm = Number(term);
+  if (Number.isInteger(numericTerm) && numericTerm >= 1 && numericTerm <= 24) {
+    return numericTerm;
   }
+  throw new Error("Select a valid policy term before calculating a premium.");
 }
 
-function boolFeatureFromList(list: any[], keywords: string[]): number {
-  if (!Array.isArray(list)) return 0;
-  const lowered = list.map((x: any) => String(x).toLowerCase());
-  for (const kw of keywords) {
-    if (lowered.some((s: string) => s.includes(kw.toLowerCase()))) return 1;
+function predictMonthlyMlrCosts(
+  input: PricingInput,
+  stateCode: 1 | 2 | 3 | 4,
+  sMed: number,
+  bmi: number,
+): [number, number, number, number] {
+  const age = numberValue(input.age, "Age");
+  if (input.sex !== "Female" && input.sex !== "Male") {
+    throw new Error("Select a valid sex before calculating a premium.");
   }
-  return 0;
-}
+  const sexFemale = input.sex === "Female" ? 1 : 0;
+  const outpatientConsults = numberValue(
+    input.prior1YrOutpatientConsults || "0",
+    "Outpatient consultations",
+  );
+  const hospitalizations = numberValue(
+    input.prior2YrHospitalizations || "0",
+    "Hospitalizations",
+  );
+  const maintenanceMedication = input.maintenanceMedication === "Yes" ? 1 : 0;
+  const tobacco =
+    input.tobaccoOrVapeUse === "Current Regular Smoker / Vaper"
+      ? 2
+      : input.tobaccoOrVapeUse === "Occasional / Light"
+        ? 1
+        : 0;
 
-export function computePremiumFromCoeffs(input: Input): number {
-  const stateModels = {
-    1: { intercept: -434.12296570675574, age: 18.857835491194304, sex: 32.29556089999804, bmi: 7.967672175019787, med: 74.95576755407387, consult: 53.13212555780685, hosp: 163.45335930699764, maint: 502.56045862988697, tob: -4.8064639939200084 },
-    2: { intercept: -538.3576403195613, age: 24.92586963883796, sex: 40.34183847408125, bmi: 24.999161282670393, med: 93.22295345245726, consult: 77.6267256367911, hosp: 376.8135963665194, maint: 1009.5337035112851, tob: 87.8166439186879 },
-    3: { intercept: -1607.1211037719095, age: 49.0173657265674, sex: 82.48333100102084, bmi: 64.67267095166768, med: 295.17707080417244, consult: 99.91841730120501, hosp: 483.1649396154539, maint: 2024.0927393833967, tob: 298.28003422381977 },
+  const bounds = {
+    1: [0, 2.99],
+    2: [3, 5.99],
+    3: [6, 11.99],
   } as const;
 
-  const age = Number(input.age ?? computeAgeFromDOB(input.dateOfBirth)) || 0;
-  const weight = Number(input.weight) || 0;
-  const height = Number(input.height) || 0;
-  const bmi = weight && height
-    ? weight / Math.pow(height / 100, 2)
-    : Number(input.BMI) || 0;
-  const pre = Array.isArray(input.preExistingConditions)
-    ? input.preExistingConditions
-    : (input.preExistingConditions ? [input.preExistingConditions] : []);
-  const conditionText = pre.join(" ").toLowerCase();
+  const predictForState = (state: 1 | 2 | 3): number => {
+    const coefficients = MLR_COEFFICIENTS[state];
+    const [lower, upper] = bounds[state];
+    const boundedSmed = Math.min(upper, Math.max(lower, sMed));
+    const prediction =
+      coefficients.intercept +
+      coefficients.age * age +
+      coefficients.sexFemale * sexFemale +
+      coefficients.bmi * bmi +
+      coefficients.sMed * boundedSmed +
+      coefficients.outpatientConsults * outpatientConsults +
+      coefficients.hospitalizations * hospitalizations +
+      coefficients.maintenanceMedication * maintenanceMedication +
+      coefficients.tobacco * tobacco;
+    return Math.max(MLR_MIN_MONTHLY_COST, prediction);
+  };
 
-  let stateCode = 1;
-  if (
-    /cancer|cardio|cardiovascular|heart|kidney|tuberculosis|down syndrome|sickle|severe|critical/.test(conditionText)
-  ) stateCode = 3;
-  else if (
-    /diabetes|hypertension|asthma|thyroid|congenital|maintenance|chronic/.test(conditionText)
-  ) stateCode = 2;
-  if ((bmi >= 35 || bmi < 16) && stateCode < 3) stateCode = 3;
-  else if ((bmi >= 30 || bmi < 18.5) && stateCode < 2) stateCode = 2;
+  const costs: [number, number, number, number] = [
+    predictForState(1),
+    predictForState(2),
+    predictForState(3),
+    0,
+  ];
 
-  const model = stateModels[stateCode as keyof typeof stateModels];
-  const sexFemale = String(input.sex || "").toLowerCase() === "female" ? 1 : 0;
-  const medSeverity = Number(input.S_med) || (pre.length ? Math.min(6.5, pre.length * 2) : 1);
-  const consultations = Number(input.priorOutpatientConsults) || 0;
-  const hospitalizations = Number(input.priorHospitalizations) || 0;
-  const maintenanceMed = /maintenance|daily|ongoing|yes/i.test(String(input.currentMedications || "")) ? 1 : 0;
-  const tobaccoCode = /heavy|moderate|yes|regular/.test(String(input.smokingHabits || input.tobaccoUse || "").toLowerCase()) ? 1 : 0;
+  if (stateCode === 1) {
+    costs[1] = Math.max(costs[1], costs[0]);
+    costs[2] = Math.max(costs[2], costs[1]);
+  } else if (stateCode === 2) {
+    costs[0] = Math.min(costs[0], costs[1]);
+    costs[2] = Math.max(costs[2], costs[1]);
+  } else {
+    costs[1] = Math.min(costs[1], costs[2]);
+    costs[0] = Math.min(costs[0], costs[1]);
+  }
 
-  const annualExpectedClaim =
-    model.intercept +
-    model.age * age +
-    model.sex * sexFemale +
-    model.bmi * bmi +
-    model.med * medSeverity +
-    model.consult * consultations +
-    model.hosp * hospitalizations +
-    model.maint * maintenanceMed +
-    model.tob * tobaccoCode;
+  costs[3] = costs[2] * R4_PROXY_MULTIPLIER;
+  return costs;
+}
 
-  const tier = String(input.planTier || input.selectedPlanTier || "Standard").toLowerCase();
-  const avFactor = tier === "basic" ? 0.70 : tier === "plus" ? 0.85 : 0.80;
-  const cobDiscount = input.cobDiscount === undefined ? 0.12 : Number(input.cobDiscount);
-  const riderPremium = Number(input.riderPremium) || (input.activeRiderCount ? Number(input.activeRiderCount) * 450 : 0);
-  const trendFactor = 1.09;
+function expectedTermClaims(
+  costs: [number, number, number, number],
+  initialState: 1 | 2 | 3 | 4,
+  termMonths: number,
+): number {
+  let stateProbabilities = [0, 0, 0, 0];
+  stateProbabilities[initialState - 1] = 1;
+  let expectedLoss = 0;
 
-  const purePremium = Math.max(0, annualExpectedClaim);
-  const grossPremium = (purePremium * trendFactor / avFactor) * (1 - cobDiscount) + riderPremium;
-  return Math.round(Math.max(0, grossPremium / 12) * 100) / 100;
+  for (let month = 0; month < termMonths; month += 1) {
+    expectedLoss += stateProbabilities.reduce(
+      (total, probability, state) => total + probability * costs[state],
+      0,
+    );
+
+    if (month < termMonths - 1) {
+      stateProbabilities = MONTHLY_STATE_TRANSITIONS.map((row, nextState) =>
+        stateProbabilities.reduce(
+          (total, probability, currentState) =>
+            total +
+            probability *
+              MONTHLY_STATE_TRANSITIONS[currentState][nextState],
+          0,
+        ),
+      );
+    }
+  }
+
+  return expectedLoss;
+}
+
+export function calculatePricing(input: PricingInput): PricingQuote {
+  const underwriting = evaluateUnderwriting(input);
+  if (underwriting.stateCode === 4) {
+    throw new Error("This application is not eligible for a premium quote.");
+  }
+
+  const heightCm = numberValue(input.heightCm, "Height");
+  const weightKg = numberValue(input.weightKg, "Weight");
+  if (heightCm <= 0 || weightKg <= 0) {
+    throw new Error("Height and weight must be greater than zero.");
+  }
+
+  const bmi = weightKg / ((heightCm / 100) ** 2);
+  const termMonths = getTermMonths(input.policyTerm);
+  const stateCode = underwriting.stateCode;
+  const monthlyStateCosts = predictMonthlyMlrCosts(
+    input,
+    stateCode,
+    underwriting.sMed,
+    bmi,
+  );
+  const expectedGrossClaimCost = expectedTermClaims(
+    monthlyStateCosts,
+    stateCode,
+    termMonths,
+  );
+
+  const planAv = AV_BY_PLAN[input.selectedPlanTier.trim().toLowerCase()];
+  if (planAv === undefined) {
+    throw new Error("Select a valid plan tier before calculating a premium.");
+  }
+
+  const cobDiscount = Math.min(
+    0.35,
+    (input.philHealthKonsultaActive === "Yes" ? 0.12 : 0) +
+      (input.parentHmoDependent === "Yes" ? 0.25 : 0),
+  );
+  const activeRiders =
+    (input.hazardousHobbyRiderRequested === "Yes" ? 1 : 0) +
+    (input.maternityRiderRequested === "Yes" ? 1 : 0);
+  const termFraction = termMonths / 12;
+  const expectedNetClaimCost =
+    expectedGrossClaimCost *
+    TREND_FACTOR *
+    planAv *
+    (1 - cobDiscount);
+  const riderPurePremium = activeRiders * ANNUAL_RIDER_COST * termFraction;
+  const purePremium = expectedNetClaimCost + riderPurePremium;
+  const expenseAndProfitDenominator =
+    1 - VARIABLE_EXPENSE_RATIO - PROFIT_MARGIN_RATIO;
+  const grossPremium =
+    (purePremium * (1 + RISK_MARGIN) +
+      FIXED_ADMIN_ANNUAL * termFraction) /
+    expenseAndProfitDenominator;
+  const roundedGrossPremium = Math.round(grossPremium * 100) / 100;
+
+  return {
+    stateLabel: underwriting.stateLabel,
+    termMonths,
+    expectedGrossClaimCost: Math.round(expectedGrossClaimCost * 100) / 100,
+    expectedNetClaimCost: Math.round(expectedNetClaimCost * 100) / 100,
+    grossPremium: roundedGrossPremium,
+    monthlyPremium:
+      Math.round((roundedGrossPremium / termMonths) * 100) / 100,
+  };
 }

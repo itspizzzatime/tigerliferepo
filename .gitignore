@@ -40,6 +40,9 @@ next-env.d.ts
 .genkit/*
 .env*
 
+# Local application and account database
+/src/data/info.json
+
 # firebase
 firebase-debug.log
 firestore-debug.log

@@ -5,11 +5,10 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { useAuth } from "@/hooks/useAuth";
 import { Loader2, Lock, Mail, ArrowLeft } from "lucide-react";
 
 interface LoginStepProps {
-  onNext: (email: string) => void;
+  onNext: (email: string, password: string) => void;
   onBack: () => void;
   onClose?: () => void;
   isSubmitting: boolean;
@@ -20,7 +19,6 @@ export default function LoginStep({
   onBack,
   isSubmitting,
 }: LoginStepProps) {
-  const { signup } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -28,15 +26,14 @@ export default function LoginStep({
 
   const isValid =
     email.trim().length > 0 &&
-    password.length > 0 &&
+    password.length >= 8 &&
     password === confirmPassword;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!isValid) return;
     setIsProcessing(true);
-    signup(email.trim());
-    onNext(email.trim());
+    onNext(email.trim(), password);
   };
 
   return (
@@ -75,6 +72,7 @@ export default function LoginStep({
                 placeholder="Enter a secure password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
+                minLength={8}
                 required
                 className="pl-10"
               />
@@ -96,6 +94,11 @@ export default function LoginStep({
             </div>
             {confirmPassword && password !== confirmPassword && (
               <p className="text-xs text-destructive">Passwords do not match.</p>
+            )}
+            {password.length > 0 && password.length < 8 && (
+              <p className="text-xs text-destructive">
+                Password must be at least 8 characters.
+              </p>
             )}
           </div>
         </CardContent>

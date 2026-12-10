@@ -1,22 +1,20 @@
 "use client";
 
-import { useState, useRef } from "react";
+import { useState } from "react";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { X } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-import ProgressIndicator from "./ProgressIndicator";
 import InsuranceInfoStep from "./steps/InsuranceInfoStep";
 import BasicInfoStep from "./steps/BasicInfoStep";
 import HealthInfoStep from "./steps/HealthInfoStep";
 import CoverageInfoStep from "./steps/CoverageInfoStep";
-import ReviewStep from "./steps/ReviewStep";
-import AcceptedPage from "./steps/AcceptedPage";
 import DeclinePage from "./steps/DeclinePage";
-import LoginStep from "./steps/LoginStep";
 import { checkEligibility } from "./steps/utils/eligibility";
 import { saveApplication } from "@/app/actions";
-import { useRouter } from "next/navigation";
+import { useAuth } from "@/hooks/useAuth";
 import { VisuallyHidden } from "@radix-ui/react-visually-hidden";
 
 interface ApplicationModalProps {
@@ -93,70 +91,72 @@ const initialData: ApplicationData = {
 };
 
 export default function ApplicationModal({ open, onClose, onResultReady }: ApplicationModalProps) {
-  const [currentStep, setCurrentStep] = useState(1);
   const [applicationData, setApplicationData] = useState<ApplicationData>(initialData);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [isDeclined, setIsDeclined] = useState(false);
   const { toast } = useToast();
-  const contentRef = useRef<HTMLDivElement | null>(null);
-  const router = useRouter();
+  const { login } = useAuth();
 
-  const stepLabels = ["Info", "Basic", "Health", "Coverage", "Review", "Result", "Account"];
-
-  const goToStep = (step: number) => {
-    setCurrentStep(step);
-    if (contentRef.current) {
-      contentRef.current.scrollTo({ top: 0, behavior: "smooth" });
+  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (password !== confirmPassword) {
+      toast({
+        title: "Passwords do not match",
+        description: "Enter the same password in both password fields.",
+        variant: "destructive",
+      });
+      return;
     }
-  };
 
-  const handleNext = async (accountEmail?: string) => {
-    if (currentStep === 7) {
-      setIsSubmitting(true);
+    const eligibilityResult = checkEligibility(applicationData);
+    const isApproved =
+      eligibilityResult === "Standard" || eligibilityResult === "Conditional";
+    if (!isApproved) {
+      setIsDeclined(true);
+      onResultReady?.("declined", applicationData);
+      return;
+    }
 
-      const eligibilityResult = checkEligibility(applicationData);
-      const isApproved = eligibilityResult === "Standard" || eligibilityResult === "Conditional";
-
-      try {
-        await saveApplication({
-          ...applicationData,
-          ...(accountEmail ? { email: accountEmail } : {}),
-        });
-        toast({
-          title: "Application Submitted",
-          description: "Your application has been saved successfully!",
-        });
-
-        if (onResultReady) {
-          onResultReady(isApproved ? "approved" : "declined", applicationData);
-        }
-
-        if (isApproved) {
-          router.push("/premium");
-        }
-      } catch {
-        toast({
-          title: "Error",
-          description: "Failed to submit application. Please try again.",
-          variant: "destructive",
-        });
-      } finally {
-        setIsSubmitting(false);
-        handleClose();
+    setIsSubmitting(true);
+    try {
+      const saveResult = await saveApplication(
+        { ...applicationData, email: email.trim() },
+        password,
+      );
+      if (!saveResult.success) {
+        throw new Error(saveResult.error);
       }
-    } else {
-      goToStep(currentStep + 1);
-    }
-  };
 
-  const handleBack = () => {
-    if (currentStep > 1) {
-      goToStep(currentStep - 1);
+      toast({
+        title: "Application Submitted",
+        description: "Your application has been saved successfully!",
+      });
+      onResultReady?.("approved", applicationData);
+      await login(email.trim(), password);
+      handleClose();
+    } catch (error) {
+      toast({
+        title: "Error",
+        description:
+          error instanceof Error
+            ? error.message
+            : "Failed to submit application. Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
   const handleClose = () => {
-    setCurrentStep(1);
     setApplicationData(initialData);
+    setEmail("");
+    setPassword("");
+    setConfirmPassword("");
+    setIsDeclined(false);
     onClose();
   };
 
@@ -175,86 +175,17 @@ export default function ApplicationModal({ open, onClose, onResultReady }: Appli
     });
   };
 
-  const renderStep = () => {
-    switch (currentStep) {
-      case 1:
-        return <InsuranceInfoStep onNext={() => handleNext()} />;
-      case 2:
-        return (
-          <BasicInfoStep
-            data={applicationData}
-            updateData={updateData}
-            onNext={() => handleNext()}
-            onBack={handleBack}
-          />
-        );
-      case 3:
-        return (
-          <HealthInfoStep
-            data={applicationData}
-            updateData={updateData}
-            onNext={() => handleNext()}
-            onBack={handleBack}
-          />
-        );
-      case 4:
-        return (
-          <CoverageInfoStep
-            data={applicationData}
-            updateData={updateData}
-            onNext={() => handleNext()}
-            onBack={handleBack}
-          />
-        );
-      case 5:
-        return (
-          <ReviewStep
-            data={applicationData}
-            onNext={() => handleNext()}
-            onBack={handleBack}
-            isSubmitting={isSubmitting}
-          />
-        );
-      case 6: {
-        const eligibility = checkEligibility(applicationData);
-
-        if (eligibility === "Standard" || eligibility === "Conditional") {
-          return (
-            <AcceptedPage
-              onContinue={() => goToStep(7)}
-              applicationData={applicationData}
-            />
-          );
-        }
-
-        return <DeclinePage onClose={handleClose} />;
-      }
-      case 7:
-        return (
-          <LoginStep
-            onNext={(accountEmail) => handleNext(accountEmail)}
-            onClose={handleClose}
-            onBack={handleBack}
-            isSubmitting={isSubmitting}
-          />
-        );
-      default:
-        return null;
-    }
-  };
-
   return (
     <Dialog open={open} onOpenChange={handleClose}>
       <DialogContent
-        ref={contentRef}
-        className="max-w-3xl max-h-[90vh] overflow-y-auto p-0"
+        className="max-w-4xl max-h-[90vh] overflow-y-auto p-0"
         data-testid="dialog-application"
       >
         <VisuallyHidden>
           <DialogTitle>Insurance Application</DialogTitle>
         </VisuallyHidden>
         <div className="sticky top-0 bg-background z-10 p-6 border-b">
-          <div className="flex items-center justify-between mb-6">
+          <div className="flex items-center justify-between">
             <h2 className="text-2xl font-bold">Insurance Application</h2>
             <Button
               variant="ghost"
@@ -265,15 +196,90 @@ export default function ApplicationModal({ open, onClose, onResultReady }: Appli
               <X className="w-5 h-5" />
             </Button>
           </div>
-          {currentStep <= 7 && (
-            <ProgressIndicator
-              currentStep={currentStep}
-              totalSteps={7}
-              stepLabels={stepLabels}
-            />
+        </div>
+        <div className="p-6">
+          {isDeclined ? (
+            <DeclinePage onClose={handleClose} />
+          ) : (
+            <form onSubmit={handleSubmit} className="space-y-10">
+              <div>
+                <InsuranceInfoStep />
+              </div>
+              <BasicInfoStep
+                data={applicationData}
+                updateData={updateData}
+              />
+              <HealthInfoStep
+                data={applicationData}
+                updateData={updateData}
+              />
+              <CoverageInfoStep
+                data={applicationData}
+                updateData={updateData}
+              />
+
+              <section className="space-y-4">
+                <div>
+                  <h3 className="text-xl font-semibold mb-2">Create Your Account</h3>
+                  <p className="text-muted-foreground">
+                    Your account will save your application and provide access to your premium.
+                  </p>
+                </div>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div className="space-y-2 sm:col-span-2">
+                    <Label htmlFor="application-email">Email Address *</Label>
+                    <Input
+                      id="application-email"
+                      type="email"
+                      autoComplete="email"
+                      placeholder="student@ust.edu.ph"
+                      value={email}
+                      onChange={(event) => setEmail(event.target.value)}
+                      required
+                      data-testid="input-account-email"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="application-password">Create Password *</Label>
+                    <Input
+                      id="application-password"
+                      type="password"
+                      autoComplete="new-password"
+                      minLength={8}
+                      value={password}
+                      onChange={(event) => setPassword(event.target.value)}
+                      required
+                    />
+                    <p className="text-xs text-muted-foreground">
+                      Password must be at least 8 characters.
+                    </p>
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="application-confirm-password">Confirm Password *</Label>
+                    <Input
+                      id="application-confirm-password"
+                      type="password"
+                      autoComplete="new-password"
+                      value={confirmPassword}
+                      onChange={(event) => setConfirmPassword(event.target.value)}
+                      required
+                    />
+                  </div>
+                </div>
+              </section>
+
+              <div className="flex justify-end border-t pt-6">
+                <Button
+                  type="submit"
+                  disabled={isSubmitting}
+                  data-testid="button-submit-application"
+                >
+                  {isSubmitting ? "Submitting..." : "Submit Application"}
+                </Button>
+              </div>
+            </form>
           )}
         </div>
-        <div className="p-6">{renderStep()}</div>
       </DialogContent>
     </Dialog>
   );

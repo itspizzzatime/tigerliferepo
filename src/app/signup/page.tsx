@@ -35,12 +35,21 @@ export default function SignupPage() {
     },
   });
 
-  function onSubmit(values: z.infer<typeof formSchema>) {
-    signup(values.email);
-    toast({
+  async function onSubmit(values: z.infer<typeof formSchema>) {
+    try {
+      await signup(values.email, values.password);
+      toast({
         title: "Account Created",
-        description: "An email has been sent to verify your account.",
-    })
+        description: "Your account has been created successfully.",
+      });
+    } catch (error) {
+      toast({
+        title: "Account Creation Failed",
+        description:
+          error instanceof Error ? error.message : "Could not create account.",
+        variant: "destructive",
+      });
+    }
   }
 
   return (

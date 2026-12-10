@@ -1,6 +1,5 @@
 "use client";
 
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { ApplicationData } from "../ApplicationModal";
@@ -8,8 +7,6 @@ import type { ApplicationData } from "../ApplicationModal";
 interface BasicInfoStepProps {
   data: ApplicationData;
   updateData: (data: Partial<ApplicationData>) => void;
-  onNext: () => void;
-  onBack: () => void;
 }
 
 const collegeFaculties = [
@@ -62,20 +59,9 @@ function getYearLevelsForCollege(collegeFaculty: string): string[] {
 export default function BasicInfoStep({
   data,
   updateData,
-  onNext,
-  onBack,
 }: BasicInfoStepProps) {
   const availableYearLevels = getYearLevelsForCollege(data.collegeFaculty);
   const isMinor = data.age !== "" && Number(data.age) < 18;
-  const isValid =
-    Boolean(
-      data.collegeFaculty &&
-        data.yearLevel &&
-        data.age &&
-        data.sex &&
-        data.dpaConsent === "Yes",
-    ) &&
-    (!isMinor || data.under18GuardianConsent === "Yes");
 
   const handleCollegeChange = (collegeFaculty: string) => {
     const validYears = getYearLevelsForCollege(collegeFaculty);
@@ -94,14 +80,8 @@ export default function BasicInfoStep({
     updateData({ age, under18GuardianConsent });
   };
 
-  const handleSubmit = (event: React.FormEvent) => {
-    event.preventDefault();
-    if (!isValid) return;
-    onNext();
-  };
-
   return (
-    <form onSubmit={handleSubmit} className="space-y-6">
+    <section className="space-y-6">
       <div>
         <h3 className="text-xl font-semibold mb-2">Student &amp; Demographic Information</h3>
         <p className="text-muted-foreground">
@@ -248,14 +228,6 @@ export default function BasicInfoStep({
         </div>
       </div>
 
-      <div className="flex justify-between gap-3 pt-4">
-        <Button type="button" variant="outline" onClick={onBack} data-testid="button-back">
-          Back
-        </Button>
-        <Button type="submit" disabled={!isValid} data-testid="button-next">
-          Next
-        </Button>
-      </div>
-    </form>
+    </section>
   );
 }

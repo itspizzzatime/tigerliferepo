@@ -1,14 +1,11 @@
 "use client";
 
-import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import type { ApplicationData } from "../ApplicationModal";
 
 interface CoverageInfoStepProps {
   data: ApplicationData;
   updateData: (data: Partial<ApplicationData>) => void;
-  onNext: () => void;
-  onBack: () => void;
 }
 
 interface SelectFieldProps {
@@ -58,8 +55,6 @@ function SelectField({
 export default function CoverageInfoStep({
   data,
   updateData,
-  onNext,
-  onBack,
 }: CoverageInfoStepProps) {
   const hasExtremeHobby =
     Boolean(data.extremeHobbyParticipation) &&
@@ -84,13 +79,8 @@ export default function CoverageInfoStep({
     });
   };
 
-  const handleSubmit = (event: React.FormEvent) => {
-    event.preventDefault();
-    onNext();
-  };
-
   return (
-    <form onSubmit={handleSubmit} className="space-y-6">
+    <section className="space-y-6">
       <div>
         <h3 className="text-xl font-semibold mb-2">Coverage, Activities &amp; Benefits</h3>
         <p className="text-muted-foreground">
@@ -212,14 +202,6 @@ export default function CoverageInfoStep({
         />
       </div>
 
-      <div className="flex justify-between gap-3 pt-4">
-        <Button type="button" variant="outline" onClick={onBack} data-testid="button-back">
-          Back
-        </Button>
-        <Button type="submit" data-testid="button-next">
-          Next
-        </Button>
-      </div>
-    </form>
+    </section>
   );
 }

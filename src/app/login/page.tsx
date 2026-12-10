@@ -35,14 +35,26 @@ export default function LoginPage() {
     },
   });
 
-  function onSubmit(values: z.infer<typeof formSchema>) {
-    login(values.email);
+  async function onSubmit(values: z.infer<typeof formSchema>) {
+    try {
+      await login(values.email, values.password);
+    } catch (error) {
+      form.setError("root.server", {
+        message:
+          error instanceof Error ? error.message : "Could not log in.",
+      });
+    }
   }
 
   return (
     <AuthLayout>
         <Form {...form}>
         <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+          {form.formState.errors.root?.server && (
+            <p role="alert" className="text-sm text-destructive">
+              {form.formState.errors.root.server.message}
+            </p>
+          )}
           <FormField
             control={form.control}
             name="email"

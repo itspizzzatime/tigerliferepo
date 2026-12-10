@@ -3,6 +3,12 @@
 import type { ReactNode } from 'react';
 import { createContext, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import {
+  authenticateUser,
+  getAuthenticatedUser,
+  logoutUser,
+  registerUser,
+} from '@/app/actions';
 
 interface User {
   email: string;
@@ -10,9 +16,9 @@ interface User {
 
 interface AuthContextType {
   user: User | null;
-  login: (email: string) => void;
-  signup: (email: string) => void;
-  logout: () => void;
+  login: (email: string, password: string) => Promise<void>;
+  signup: (email: string, password: string) => Promise<void>;
+  logout: () => Promise<void>;
   isAuthenticated: boolean;
   isLoading: boolean;
 }
@@ -25,33 +31,39 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const router = useRouter();
 
   useEffect(() => {
-    try {
-      const storedUser = localStorage.getItem('authUser');
-      if (storedUser) {
-        setUser(JSON.parse(storedUser));
-      }
-    } catch (e) {
-      localStorage.removeItem('authUser');
-    } finally {
-      setIsLoading(false);
-    }
+    let active = true;
+    getAuthenticatedUser()
+      .then((authenticatedUser) => {
+        if (active) setUser(authenticatedUser);
+      })
+      .catch((error) => {
+        console.error('Could not restore the login session:', error);
+      })
+      .finally(() => {
+        if (active) setIsLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
   }, []);
 
-  const login = (email: string) => {
-    const userData = { email };
-    localStorage.setItem('authUser', JSON.stringify(userData));
-    setUser(userData);
+  const login = async (email: string, password: string) => {
+    const result = await authenticateUser(email, password);
+    if (!result.success) throw new Error(result.error);
+    setUser({ email: result.email });
     router.push('/premium');
   };
 
-  const signup = (email: string) => {
-    // For now, signup will just log the user in.
-    // In a real app, you'd have a proper registration flow.
-    login(email);
+  const signup = async (email: string, password: string) => {
+    const result = await registerUser(email, password);
+    if (!result.success) throw new Error(result.error);
+    setUser({ email: result.email });
+    router.push('/premium');
   };
 
-  const logout = () => {
-    localStorage.removeItem('authUser');
+  const logout = async () => {
+    await logoutUser();
     setUser(null);
     router.push('/login');
   };

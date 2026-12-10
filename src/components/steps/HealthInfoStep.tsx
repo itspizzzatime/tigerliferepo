@@ -1,6 +1,5 @@
 "use client";
 
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { ApplicationData } from "../ApplicationModal";
@@ -8,8 +7,6 @@ import type { ApplicationData } from "../ApplicationModal";
 interface HealthInfoStepProps {
   data: ApplicationData;
   updateData: (data: Partial<ApplicationData>) => void;
-  onNext: () => void;
-  onBack: () => void;
 }
 
 interface SelectFieldProps {
@@ -165,8 +162,6 @@ function getRecencyOptionsForCondition(condition: string, status: string): strin
 export default function HealthInfoStep({
   data,
   updateData,
-  onNext,
-  onBack,
 }: HealthInfoStepProps) {
   const heightM = Number(data.heightCm) / 100;
   const weightKg = Number(data.weightKg);
@@ -233,13 +228,8 @@ export default function HealthInfoStep({
     });
   };
 
-  const handleSubmit = (event: React.FormEvent) => {
-    event.preventDefault();
-    onNext();
-  };
-
   return (
-    <form onSubmit={handleSubmit} className="space-y-6">
+    <section className="space-y-6">
       <div>
         <h3 className="text-xl font-semibold mb-2">Health &amp; Lifestyle Information</h3>
         <p className="text-muted-foreground">
@@ -383,14 +373,6 @@ export default function HealthInfoStep({
         />
       </div>
 
-      <div className="flex justify-between gap-3 pt-4">
-        <Button type="button" variant="outline" onClick={onBack} data-testid="button-back">
-          Back
-        </Button>
-        <Button type="submit" data-testid="button-next">
-          Next
-        </Button>
-      </div>
-    </form>
+    </section>
   );
 }

@@ -1,13 +1,8 @@
 "use client";
-import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Shield, Heart, Stethoscope, Ambulance } from "lucide-react";
 
-interface InsuranceInfoStepProps {
-  onNext: () => void;
-}
-
-export default function InsuranceInfoStep({ onNext }: InsuranceInfoStepProps) {
+export default function InsuranceInfoStep() {
   return (
     <div className="space-y-6">
       <div>
@@ -69,11 +64,6 @@ export default function InsuranceInfoStep({ onNext }: InsuranceInfoStepProps) {
         </ul>
       </div>
 
-      <div className="flex justify-end pt-4">
-        <Button onClick={onNext} size="lg" data-testid="button-next">
-          Begin Application
-        </Button>
-      </div>
     </div>
   );
 }
