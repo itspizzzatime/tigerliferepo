@@ -16,6 +16,22 @@ export type UnderwritingInput = Pick<
   | "under18GuardianConsent"
 >;
 
+export interface UnderwritingScoreDetails {
+  conditionScore: number;
+  narcoticsScore: number;
+  alcoholScore: number;
+  tobaccoScore: number;
+  rawBmiScore: number;
+  bmiScore: number;
+  bmiWeight: number;
+  scores: [number, number, number, number, number];
+  weights: [number, number, number, number, number];
+  dominantFactor: string;
+  dominantScore: number;
+  secondaryContributions: [number, number, number, number, number];
+  secondarySum: number;
+}
+
 const LINKED_BMI_CONDITIONS = new Set([
   "Diabetes",
   "Hypertension",
@@ -101,6 +117,7 @@ export function evaluateUnderwriting(data: UnderwritingInput): {
   sMed: number;
   stateCode: 1 | 2 | 3 | 4;
   stateLabel: string;
+  scoreDetails: UnderwritingScoreDetails;
 } {
   const age = Number(data.age);
   const heightCm = Number(data.heightCm);
@@ -139,13 +156,33 @@ export function evaluateUnderwriting(data: UnderwritingInput): {
     if (scores[i] > scores[maxIdx]) maxIdx = i;
   }
   const sMax = scores[maxIdx];
-  let secondarySum = 0;
-  for (let i = 0; i < scores.length; i++) {
-    if (i !== maxIdx && scores[i] > 1) {
-      secondarySum += weights[i] * scores[i];
-    }
-  }
+  const secondaryContributions = scores.map((score, index) =>
+    index !== maxIdx && score > 1 ? weights[index] * score : 0,
+  );
+  const secondarySum = secondaryContributions.reduce((sum, contribution) => sum + contribution, 0);
   const sMed = Math.min(16, Math.round((sMax + secondarySum) * 10000) / 10000);
+  const factorNames = ["medical condition", "non-prescribed narcotics", "alcohol", "tobacco / vape", "BMI"];
+  const scoreDetails: UnderwritingScoreDetails = {
+    conditionScore: sCond,
+    narcoticsScore: sNarc,
+    alcoholScore: sAlc,
+    tobaccoScore: sTob,
+    rawBmiScore: sBmiRaw,
+    bmiScore: sBmi,
+    bmiWeight: wBmi,
+    scores: [sCond, sNarc, sAlc, sTob, sBmi],
+    weights: [0.25, 0.25, 0.25, 0.25, wBmi],
+    dominantFactor: factorNames[maxIdx],
+    dominantScore: sMax,
+    secondaryContributions: [
+      secondaryContributions[0],
+      secondaryContributions[1],
+      secondaryContributions[2],
+      secondaryContributions[3],
+      secondaryContributions[4],
+    ],
+    secondarySum,
+  };
 
   let stateCode: 1 | 2 | 3 | 4 = 4;
   if (sMed < 3.0) stateCode = 1;
@@ -169,6 +206,7 @@ export function evaluateUnderwriting(data: UnderwritingInput): {
       sMed,
       stateCode: 4,
       stateLabel: stateLabels[4],
+      scoreDetails,
     };
   }
 
@@ -177,6 +215,7 @@ export function evaluateUnderwriting(data: UnderwritingInput): {
     sMed,
     stateCode,
     stateLabel: stateLabels[stateCode],
+    scoreDetails,
   };
 }
 

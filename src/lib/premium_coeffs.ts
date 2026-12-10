@@ -1,5 +1,8 @@
 import type { ApplicationData } from "@/components/ApplicationModal";
-import { evaluateUnderwriting } from "@/components/steps/utils/eligibility";
+import {
+  evaluateUnderwriting,
+  type UnderwritingScoreDetails,
+} from "@/components/steps/utils/eligibility";
 
 type PricingInput = Pick<
   ApplicationData,
@@ -51,11 +54,20 @@ type MlrCoefficients = {
 export interface PricingBreakdown {
   bmi: number;
   underwritingScore: number;
+  underwritingScoreDetails: UnderwritingScoreDetails;
   stateCode: 1 | 2 | 3;
   scoreBounds: [number, number];
   boundedUnderwritingScore: number;
   monthlyClaimCostByState: [number, number, number, number];
   mlrCoefficients: MlrCoefficients;
+  mlrCoefficientsByState: Record<1 | 2 | 3, MlrCoefficients>;
+  mlrScoreBoundsByState: Record<1 | 2 | 3, readonly [number, number]>;
+  rawMlrPredictionByState: [number, number, number];
+  monthlyClaimProjection: {
+    month: number;
+    stateProbabilities: [number, number, number, number];
+    expectedClaimCost: number;
+  }[];
   expectedGrossClaimCost: number;
   expectedNetClaimCost: number;
   grossPremium: number;
@@ -116,6 +128,11 @@ const MONTHLY_STATE_TRANSITIONS = [
   [0.002, 0.022, 0.964, 0.012],
   [0, 0, 0, 1],
 ] as const;
+const MLR_SCORE_BOUNDS = {
+  1: [0, 2.99],
+  2: [3, 5.99],
+  3: [6, 11.99],
+} as const;
 
 const MLR_MIN_MONTHLY_COST = 1;
 const R4_PROXY_MULTIPLIER = 2.5;
@@ -157,7 +174,10 @@ function predictMonthlyMlrCosts(
   stateCode: 1 | 2 | 3 | 4,
   sMed: number,
   bmi: number,
-): [number, number, number, number] {
+): {
+  costs: [number, number, number, number];
+  rawPredictions: [number, number, number];
+} {
   const age = numberValue(input.age, "Age");
   if (input.sex !== "Female" && input.sex !== "Male") {
     throw new Error("Select a valid sex before calculating a premium.");
@@ -179,15 +199,9 @@ function predictMonthlyMlrCosts(
         ? 1
         : 0;
 
-  const bounds = {
-    1: [0, 2.99],
-    2: [3, 5.99],
-    3: [6, 11.99],
-  } as const;
-
   const predictForState = (state: 1 | 2 | 3): number => {
     const coefficients = MLR_COEFFICIENTS[state];
-    const [lower, upper] = bounds[state];
+    const [lower, upper] = MLR_SCORE_BOUNDS[state];
     const boundedSmed = Math.min(upper, Math.max(lower, sMed));
     const prediction =
       coefficients.intercept +
@@ -199,13 +213,18 @@ function predictMonthlyMlrCosts(
       coefficients.hospitalizations * hospitalizations +
       coefficients.maintenanceMedication * maintenanceMedication +
       coefficients.tobacco * tobacco;
-    return Math.max(MLR_MIN_MONTHLY_COST, prediction);
+    return prediction;
   };
 
-  const costs: [number, number, number, number] = [
+  const rawPredictions: [number, number, number] = [
     predictForState(1),
     predictForState(2),
     predictForState(3),
+  ];
+  const costs: [number, number, number, number] = [
+    Math.max(MLR_MIN_MONTHLY_COST, rawPredictions[0]),
+    Math.max(MLR_MIN_MONTHLY_COST, rawPredictions[1]),
+    Math.max(MLR_MIN_MONTHLY_COST, rawPredictions[2]),
     0,
   ];
 
@@ -221,23 +240,42 @@ function predictMonthlyMlrCosts(
   }
 
   costs[3] = costs[2] * R4_PROXY_MULTIPLIER;
-  return costs;
+  return { costs, rawPredictions };
 }
 
-function expectedTermClaims(
+function projectTermClaims(
   costs: [number, number, number, number],
   initialState: 1 | 2 | 3 | 4,
   termMonths: number,
-): number {
+): {
+  expectedLoss: number;
+  monthlyProjection: {
+    month: number;
+    stateProbabilities: [number, number, number, number];
+    expectedClaimCost: number;
+  }[];
+} {
   let stateProbabilities = [0, 0, 0, 0];
   stateProbabilities[initialState - 1] = 1;
   let expectedLoss = 0;
+  const monthlyProjection = [];
 
   for (let month = 0; month < termMonths; month += 1) {
-    expectedLoss += stateProbabilities.reduce(
+    const expectedClaimCost = stateProbabilities.reduce(
       (total, probability, state) => total + probability * costs[state],
       0,
     );
+    expectedLoss += expectedClaimCost;
+    monthlyProjection.push({
+      month: month + 1,
+      stateProbabilities: [
+        stateProbabilities[0],
+        stateProbabilities[1],
+        stateProbabilities[2],
+        stateProbabilities[3],
+      ] as [number, number, number, number],
+      expectedClaimCost,
+    });
 
     if (month < termMonths - 1) {
       stateProbabilities = MONTHLY_STATE_TRANSITIONS.map((row, nextState) =>
@@ -252,7 +290,7 @@ function expectedTermClaims(
     }
   }
 
-  return expectedLoss;
+  return { expectedLoss, monthlyProjection };
 }
 
 export function calculatePricing(input: PricingInput): PricingQuote {
@@ -270,17 +308,18 @@ export function calculatePricing(input: PricingInput): PricingQuote {
   const bmi = weightKg / ((heightCm / 100) ** 2);
   const termMonths = getTermMonths(input.policyTerm);
   const stateCode = underwriting.stateCode;
-  const monthlyStateCosts = predictMonthlyMlrCosts(
+  const mlrPredictions = predictMonthlyMlrCosts(
     input,
     stateCode,
     underwriting.sMed,
     bmi,
   );
-  const expectedGrossClaimCost = expectedTermClaims(
-    monthlyStateCosts,
+  const claimProjection = projectTermClaims(
+    mlrPredictions.costs,
     stateCode,
     termMonths,
   );
+  const expectedGrossClaimCost = claimProjection.expectedLoss;
 
   const scoreBounds: [number, number] =
     stateCode === 1 ? [0, 2.99] : stateCode === 2 ? [3, 5.99] : [6, 11.99];
@@ -328,11 +367,16 @@ export function calculatePricing(input: PricingInput): PricingQuote {
     breakdown: {
       bmi,
       underwritingScore: underwriting.sMed,
+      underwritingScoreDetails: underwriting.scoreDetails,
       stateCode,
       scoreBounds,
       boundedUnderwritingScore,
-      monthlyClaimCostByState: monthlyStateCosts,
+      monthlyClaimCostByState: mlrPredictions.costs,
       mlrCoefficients: MLR_COEFFICIENTS[stateCode],
+      mlrCoefficientsByState: MLR_COEFFICIENTS,
+      mlrScoreBoundsByState: MLR_SCORE_BOUNDS,
+      rawMlrPredictionByState: mlrPredictions.rawPredictions,
+      monthlyClaimProjection: claimProjection.monthlyProjection,
       expectedGrossClaimCost,
       expectedNetClaimCost,
       grossPremium,
