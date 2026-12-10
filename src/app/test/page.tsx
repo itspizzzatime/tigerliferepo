@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import katex from "katex";
 import "katex/dist/katex.min.css";
 import { ArrowDown, Calculator } from "lucide-react";
@@ -97,8 +97,20 @@ function formatEquationNumber(value: number, precision = 4) {
   return Number(value.toFixed(precision)).toString();
 }
 
+function InlineLatex({ math }: { math: string }) {
+  const html = katex.renderToString(math, {
+    displayMode: false,
+    throwOnError: false,
+  });
+
+  return <span dangerouslySetInnerHTML={{ __html: html }} />;
+}
+
 function LatexFormula({ formula }: { formula: string }) {
-  const html = katex.renderToString(formula, { displayMode: true });
+  const html = katex.renderToString(formula, {
+    displayMode: true,
+    throwOnError: false,
+  });
 
   return (
     <div
@@ -115,8 +127,8 @@ function CalculationStep({
   formula,
 }: {
   number: number;
-  title: string;
-  description: string;
+  title: ReactNode;
+  description: ReactNode;
   formula: string;
 }) {
   return (
@@ -502,7 +514,6 @@ export default function TestPremiumCalculatorPage() {
           <Card className="lg:sticky lg:top-24">
             <CardHeader>
               <CardTitle>Premium estimate</CardTitle>
-            
             </CardHeader>
             <CardContent>
               {calculationError ? (
@@ -592,8 +603,37 @@ export default function TestPremiumCalculatorPage() {
 
                     <CalculationStep
                       number={1}
-                      title="Compute BMI, S_med, and underwriting state"
-                      description={`Variable key: W_kg is weight in kilograms; H_cm is height in centimetres; H_m=H_cm/100 is height in metres. S_cond, S_narc, S_alc, S_tob, and S_BMI are the condition, narcotics, alcohol, tobacco, and BMI risk scores; w_cond, w_narc, w_alc, w_tob, and w_BMI are their corresponding weights in that same order. The largest component score is included at full value; only secondary scores above 1 contribute their weighted value. The raw BMI score is ${breakdown.underwritingScoreDetails.rawBmiScore}; the applied BMI score is ${breakdown.underwritingScoreDetails.bmiScore}. The BMI weight is ${formatEquationNumber(breakdown.underwritingScoreDetails.bmiWeight)} for the selected condition. The rounded score maps to R1 if S_med < 3, R2 if 3 ≤ S_med < 6, R3 if 6 ≤ S_med < 12; otherwise R4 / decline.`}
+                      title={
+                        <>
+                          Compute <InlineLatex math="\mathrm{BMI}" />, <InlineLatex math="S_{\mathrm{med}}" />, and underwriting state
+                        </>
+                      }
+                      description={
+                        <>
+                          Variable key: <InlineLatex math="W_{\mathrm{kg}}" /> is weight in kilograms;{" "}
+                          <InlineLatex math="H_{\mathrm{cm}}" /> is height in centimetres;{" "}
+                          <InlineLatex math="H_{\mathrm{m}} = H_{\mathrm{cm}}/100" /> is height in metres.{" "}
+                          <InlineLatex math="S_{\mathrm{cond}}" />, <InlineLatex math="S_{\mathrm{narc}}" />,{" "}
+                          <InlineLatex math="S_{\mathrm{alc}}" />, <InlineLatex math="S_{\mathrm{tob}}" />, and{" "}
+                          <InlineLatex math="S_{\mathrm{BMI}}" /> are the condition, narcotics, alcohol, tobacco, and{" "}
+                          <InlineLatex math="\mathrm{BMI}" /> risk scores;{" "}
+                          <InlineLatex math="w_{\mathrm{cond}}" />, <InlineLatex math="w_{\mathrm{narc}}" />,{" "}
+                          <InlineLatex math="w_{\mathrm{alc}}" />, <InlineLatex math="w_{\mathrm{tob}}" />, and{" "}
+                          <InlineLatex math="w_{\mathrm{BMI}}" /> are their corresponding weights in that same order. The largest component score (
+                          <InlineLatex math="\max_i(S_i)" />) is included at full value; only secondary scores with{" "}
+                          <InlineLatex math="S_i > 1" /> contribute their weighted value (<InlineLatex math="\Delta_i = w_i S_i" />). The raw{" "}
+                          <InlineLatex math="\mathrm{BMI}" /> score (<InlineLatex math="S_{\mathrm{BMI,raw}}" />) is{" "}
+                          {breakdown.underwritingScoreDetails.rawBmiScore}; the applied{" "}
+                          <InlineLatex math="\mathrm{BMI}" /> score (<InlineLatex math="S_{\mathrm{BMI}}" />) is{" "}
+                          {breakdown.underwritingScoreDetails.bmiScore}. The{" "}
+                          <InlineLatex math="\mathrm{BMI}" /> weight (<InlineLatex math="w_{\mathrm{BMI}}" />) is{" "}
+                          {formatEquationNumber(breakdown.underwritingScoreDetails.bmiWeight)} for the selected condition. The rounded score maps to{" "}
+                          <InlineLatex math="R_1" /> if <InlineLatex math="S_{\mathrm{med}} < 3" />,{" "}
+                          <InlineLatex math="R_2" /> if <InlineLatex math="3 \le S_{\mathrm{med}} < 6" />,{" "}
+                          <InlineLatex math="R_3" /> if <InlineLatex math="6 \le S_{\mathrm{med}} < 12" />; otherwise{" "}
+                          <InlineLatex math="R_4" /> / decline.
+                        </>
+                      }
                       formula={`\\begin{aligned}\\mathrm{BMI}&=\\frac{W_{\\mathrm{kg}}}{H_{\\mathrm{m}}^2},\\quad H_{\\mathrm{m}}=\\frac{H_{\\mathrm{cm}}}{100}\\\\[3pt]S_{\\mathrm{med}}&=\\min\\!\\left(16,\\operatorname{round}_{4}\\left(\\max_i(S_i)+\\sum_{i\\ne i^*,\\,S_i>1}w_iS_i\\right)\\right),\\quad i^*=\\operatorname*{argmax}_i(S_i)\\\\[3pt](S_{\\mathrm{cond}},S_{\\mathrm{narc}},S_{\\mathrm{alc}},S_{\\mathrm{tob}},S_{\\mathrm{BMI}})&=(${breakdown.underwritingScoreDetails.scores.join(",\\;")})\\\\(w_{\\mathrm{cond}},w_{\\mathrm{narc}},w_{\\mathrm{alc}},w_{\\mathrm{tob}},w_{\\mathrm{BMI}})&=(${breakdown.underwritingScoreDetails.weights.map((value) => formatEquationNumber(value)).join(",\\;")})\\\\[3pt](\\Delta_{\\mathrm{cond}},\\Delta_{\\mathrm{narc}},\\Delta_{\\mathrm{alc}},\\Delta_{\\mathrm{tob}},\\Delta_{\\mathrm{BMI}})&=(${breakdown.underwritingScoreDetails.secondaryContributions.map((value) => formatEquationNumber(value)).join(",\\;")})\\\\[3pt]\\mathrm{BMI}&=\\frac{${calculatedApplication.weightKg}}{(${formatEquationNumber(heightM)})^2}=${formatEquationNumber(breakdown.bmi)}\\;\\mathrm{kg/m^2}\\\\S_{\\mathrm{med}}&=\\min\\!\\left(16,\\operatorname{round}_{4}\\left(${formatEquationNumber(breakdown.underwritingScoreDetails.dominantScore)}+${formatEquationNumber(breakdown.underwritingScoreDetails.secondarySum)}\\right)\\right)=${formatEquationNumber(breakdown.underwritingScore)}\\\\\\text{dominant component}&=\\text{${breakdown.underwritingScoreDetails.dominantFactor}},\\quad R_{${breakdown.stateCode}}\\;(${quote.stateLabel})\\end{aligned}`}
                     />
                     <div className="flex justify-center py-1 text-primary" aria-hidden="true"><ArrowDown /></div>
@@ -601,26 +641,68 @@ export default function TestPremiumCalculatorPage() {
                     <CalculationStep
                       number={2}
                       title="Calculate the state-specific monthly claim estimates"
-                      description={`Variable key: a = age in years; I_f = 1 for female and 0 for male; BMI = body mass index; S̄_s = S_med clipped to the bounds [L_s,U_s] for each state-specific model; O = outpatient consultations in the past year; H = hospitalizations in the past two years; M = maintenance-medication indicator; T_tob = tobacco-use code (0 none, 1 occasional, 2 regular). Coefficients follow (intercept, a, I_f, BMI, S̄_s, O, H, M, T_tob). Each raw estimate is floored at ₱1/month, then monotonic ordering is enforced around selected R${breakdown.stateCode}; R4 is proxied as ${formatEquationNumber(breakdown.r4ProxyMultiplier, 1)} × R3.`}
-formula={`\\begin{aligned}\\widehat C_s^{raw}&=\\boldsymbol\\beta_s\\cdot(1,a,I_f,\\mathrm{BMI},\\bar S_s,O,H,M,T_{tob})^{\\mathsf T},\\quad C_s=\\max(1,\\widehat C_s^{raw})\\\\[3pt]\\bar S_{R1}&=\\operatorname{clip}(${formatEquationNumber(breakdown.underwritingScore)},${breakdown.mlrScoreBoundsByState[1][0]},${breakdown.mlrScoreBoundsByState[1][1]})=${formatEquationNumber(Math.min(breakdown.mlrScoreBoundsByState[1][1], Math.max(breakdown.mlrScoreBoundsByState[1][0], breakdown.underwritingScore)))},\\\\\\bar S_{R2}&=\\operatorname{clip}(${formatEquationNumber(breakdown.underwritingScore)},${breakdown.mlrScoreBoundsByState[2][0]},${breakdown.mlrScoreBoundsByState[2][1]})=${formatEquationNumber(Math.min(breakdown.mlrScoreBoundsByState[2][1], Math.max(breakdown.mlrScoreBoundsByState[2][0], breakdown.underwritingScore)))},\\\\\\bar S_{R3}&=\\operatorname{clip}(${formatEquationNumber(breakdown.underwritingScore)},${breakdown.mlrScoreBoundsByState[3][0]},${breakdown.mlrScoreBoundsByState[3][1]})=${formatEquationNumber(Math.min(breakdown.mlrScoreBoundsByState[3][1], Math.max(breakdown.mlrScoreBoundsByState[3][0], breakdown.underwritingScore)))}\\\\[3pt](a,I_f,\\mathrm{BMI},O,H,M,T_{tob})&=(${calculatedApplication.age},${femaleIndicator},${formatEquationNumber(breakdown.bmi)},${calculatedApplication.prior1YrOutpatientConsults},${calculatedApplication.prior2YrHospitalizations},${maintenanceMedicationIndicator},${tobaccoCode})\\\\[3pt]\\boldsymbol\\beta_{R1}&=(${Object.values(breakdown.mlrCoefficientsByState[1]).map((value) => formatEquationNumber(value)).join(",\\;")}),\\quad\\boldsymbol\\beta_{R2}=(${Object.values(breakdown.mlrCoefficientsByState[2]).map((value) => formatEquationNumber(value)).join(",\\;")})\\\\\\boldsymbol\\beta_{R3}&=(${Object.values(breakdown.mlrCoefficientsByState[3]).map((value) => formatEquationNumber(value)).join(",\\;")})\\\\[3pt](\\widehat C_{R1}^{raw},\\widehat C_{R2}^{raw},\\widehat C_{R3}^{raw})&=(${breakdown.rawMlrPredictionByState.map((value) => formatEquationNumber(value, 2)).join(",\\;")})\\\\(C_{R1},C_{R2},C_{R3},C_{R4})&=(${breakdown.monthlyClaimCostByState.map((value) => formatEquationNumber(value, 2)).join(",\\;")})\\;\\mathrm{PHP/month},\\quad C_{R4}=${formatEquationNumber(breakdown.r4ProxyMultiplier, 1)}C_{R3}\\end{aligned}`}                    />
+                      description={
+                        <>
+                          Variable key: <InlineLatex math="a" /> = age in years;{" "}
+                          <InlineLatex math="I_f = 1" /> for female and <InlineLatex math="0" /> for male;{" "}
+                          <InlineLatex math="\mathrm{BMI}" /> = body mass index;{" "}
+                          <InlineLatex math="\bar{S}_s = S_{\mathrm{med}}" /> clipped to the bounds{" "}
+                          <InlineLatex math="[L_s, U_s]" /> for each state-specific model;{" "}
+                          <InlineLatex math="O" /> = outpatient consultations in the past year;{" "}
+                          <InlineLatex math="H" /> = hospitalizations in the past two years;{" "}
+                          <InlineLatex math="M" /> = maintenance-medication indicator;{" "}
+                          <InlineLatex math="T_{\mathrm{tob}}" /> = tobacco-use code (0 none, 1 occasional, 2 regular). Coefficients{" "}
+                          <InlineLatex math="\boldsymbol{\beta}_s" /> follow{" "}
+                          <InlineLatex math="(\text{intercept}, a, I_f, \mathrm{BMI}, \bar{S}_s, O, H, M, T_{\mathrm{tob}})" />. Each raw estimate{" "}
+                          <InlineLatex math="\widehat{C}_s^{\mathrm{raw}}" /> is floored at ₱1/month to give{" "}
+                          <InlineLatex math="C_s" />, then monotonic ordering is enforced around selected{" "}
+                          <InlineLatex math={`R_{${breakdown.stateCode}}`} />;{" "}
+                          <InlineLatex math="C_{R4}" /> is proxied as{" "}
+                          <InlineLatex math={`${formatEquationNumber(breakdown.r4ProxyMultiplier, 1)} \\times C_{R3}`} />.
+                        </>
+                      }
+                      formula={`\\begin{aligned}\\widehat C_s^{\\mathrm{raw}}&=\\boldsymbol\\beta_s\\cdot(1,a,I_f,\\mathrm{BMI},\\bar S_s,O,H,M,T_{\\mathrm{tob}})^{\\mathsf T},\\quad C_s=\\max(1,\\widehat C_s^{\\mathrm{raw}})\\\\[3pt]\\bar S_{R1}&=\\operatorname{clip}(${formatEquationNumber(breakdown.underwritingScore)},${breakdown.mlrScoreBoundsByState[1][0]},${breakdown.mlrScoreBoundsByState[1][1]})=${formatEquationNumber(Math.min(breakdown.mlrScoreBoundsByState[1][1], Math.max(breakdown.mlrScoreBoundsByState[1][0], breakdown.underwritingScore)))},\\\\\\bar S_{R2}&=\\operatorname{clip}(${formatEquationNumber(breakdown.underwritingScore)},${breakdown.mlrScoreBoundsByState[2][0]},${breakdown.mlrScoreBoundsByState[2][1]})=${formatEquationNumber(Math.min(breakdown.mlrScoreBoundsByState[2][1], Math.max(breakdown.mlrScoreBoundsByState[2][0], breakdown.underwritingScore)))},\\\\\\bar S_{R3}&=\\operatorname{clip}(${formatEquationNumber(breakdown.underwritingScore)},${breakdown.mlrScoreBoundsByState[3][0]},${breakdown.mlrScoreBoundsByState[3][1]})=${formatEquationNumber(Math.min(breakdown.mlrScoreBoundsByState[3][1], Math.max(breakdown.mlrScoreBoundsByState[3][0], breakdown.underwritingScore)))}\\\\[3pt](a,I_f,\\mathrm{BMI},O,H,M,T_{\\mathrm{tob}})&=(${calculatedApplication.age},${femaleIndicator},${formatEquationNumber(breakdown.bmi)},${calculatedApplication.prior1YrOutpatientConsults},${calculatedApplication.prior2YrHospitalizations},${maintenanceMedicationIndicator},${tobaccoCode})\\\\[3pt]\\boldsymbol\\beta_{R1}&=(${Object.values(breakdown.mlrCoefficientsByState[1]).map((value) => formatEquationNumber(value)).join(",\\;")}),\\quad\\boldsymbol\\beta_{R2}=(${Object.values(breakdown.mlrCoefficientsByState[2]).map((value) => formatEquationNumber(value)).join(",\\;")})\\\\\\boldsymbol\\beta_{R3}&=(${Object.values(breakdown.mlrCoefficientsByState[3]).map((value) => formatEquationNumber(value)).join(",\\;")})\\\\[3pt](\\widehat C_{R1}^{\\mathrm{raw}},\\widehat C_{R2}^{\\mathrm{raw}},\\widehat C_{R3}^{\\mathrm{raw}})&=(${breakdown.rawMlrPredictionByState.map((value) => formatEquationNumber(value, 2)).join(",\\;")})\\\\(C_{R1},C_{R2},C_{R3},C_{R4})&=(${breakdown.monthlyClaimCostByState.map((value) => formatEquationNumber(value, 2)).join(",\\;")})\\;\\mathrm{PHP/month},\\quad C_{R4}=${formatEquationNumber(breakdown.r4ProxyMultiplier, 1)}C_{R3}\\end{aligned}`}
+                    />
                     <div className="flex justify-center py-1 text-primary" aria-hidden="true"><ArrowDown /></div>
 
                     <CalculationStep
                       number={3}
                       title="Project expected gross claims month by month"
-                      description={`P_ij is the probability of moving from state Ri this month to state Rj next month. The p_m row vector gives the state probabilities for month m; each month's expected cost is the dot product of those probabilities and the monthly state costs. N_months=${quote.termMonths} is the number of months in the selected policy term; the table shows every policy month.`}
+                      description={
+                        <>
+                          <InlineLatex math="P_{ij}" /> is the probability of moving from state{" "}
+                          <InlineLatex math="R_i" /> this month to state <InlineLatex math="R_j" /> next month. The{" "}
+                          <InlineLatex math="\mathbf{p}_m" /> row vector gives the state probabilities for month{" "}
+                          <InlineLatex math="m" />; each month&apos;s expected cost <InlineLatex math="E_m" /> is the dot product of those probabilities and the monthly state costs{" "}
+                          <InlineLatex math="(C_{R1}, C_{R2}, C_{R3}, C_{R4})" />.{" "}
+                          <InlineLatex math={`N_{\\mathrm{months}} = ${quote.termMonths}`} /> is the number of months in the selected policy term; summing{" "}
+                          <InlineLatex math="E_m" /> gives <InlineLatex math="E[C_{\mathrm{gross}}]" />, and the table shows every policy month.
+                        </>
+                      }
                       formula={`\\begin{aligned}P&=\\begin{bmatrix}0.985&0.013&0.0018&0.0002\\\\0.015&0.968&0.0155&0.0015\\\\0.002&0.022&0.964&0.012\\\\0&0&0&1\\end{bmatrix},\\quad\\mathbf p_1=\\mathbf e_{R_{${breakdown.stateCode}}},\\quad\\mathbf p_{m+1}=\\mathbf p_mP\\\\[3pt]E_m&=\\mathbf p_m\\cdot(C_{R1},C_{R2},C_{R3},C_{R4})^{\\mathsf T}\\\\E[C_{\\mathrm{gross}}]&=\\sum_{m=1}^{${quote.termMonths}}E_m=${formatEquationNumber(breakdown.expectedGrossClaimCost, 6)}\\approx${formatPHP(quote.expectedGrossClaimCost)}\\end{aligned}`}
                     />
                     <div className="overflow-x-auto rounded-md border">
                       <table className="w-full min-w-[560px] text-right text-xs">
                         <thead className="bg-muted/60">
                           <tr>
-                            <th className="px-3 py-2 text-left">Month (m)</th>
-                            <th className="px-3 py-2">P(R1)</th>
-                            <th className="px-3 py-2">P(R2)</th>
-                            <th className="px-3 py-2">P(R3)</th>
-                            <th className="px-3 py-2">P(R4)</th>
-                            <th className="px-3 py-2">Expected claims (E_m)</th>
+                            <th className="px-3 py-2 text-left">
+                              Month (<InlineLatex math="m" />)
+                            </th>
+                            <th className="px-3 py-2">
+                              <InlineLatex math="P(R_1)" />
+                            </th>
+                            <th className="px-3 py-2">
+                              <InlineLatex math="P(R_2)" />
+                            </th>
+                            <th className="px-3 py-2">
+                              <InlineLatex math="P(R_3)" />
+                            </th>
+                            <th className="px-3 py-2">
+                              <InlineLatex math="P(R_4)" />
+                            </th>
+                            <th className="px-3 py-2">
+                              Expected claims (<InlineLatex math="E_m" />)
+                            </th>
                           </tr>
                         </thead>
                         <tbody>
@@ -641,7 +723,18 @@ formula={`\\begin{aligned}\\widehat C_s^{raw}&=\\boldsymbol\\beta_s\\cdot(1,a,I_
                     <CalculationStep
                       number={4}
                       title="Adjust claims for trend, plan value, and other coverage"
-                      description={`AV is the selected plan's actuarial value (${formatEquationNumber(breakdown.planActuarialValue * 100, 0)}%). COB discount is capped at 35%; PhilHealth contributes 12% and a parent HMO contributes 25%. The trend factor is applied to gross claims before plan coverage and COB.`}
+                      description={
+                        <>
+                          <InlineLatex math="AV" /> is the selected plan&apos;s actuarial value (
+                          {formatEquationNumber(breakdown.planActuarialValue * 100, 0)}%). The COB discount (
+                          <InlineLatex math="d_{\mathrm{COB}}" />) is capped at 35%; PhilHealth (
+                          <InlineLatex math="I_{\mathrm{PhilHealth}}" />) contributes 12% and a parent HMO (
+                          <InlineLatex math="I_{\mathrm{parentHMO}}" />) contributes 25%. The trend factor (
+                          <InlineLatex math="f_{\mathrm{trend}}" />) is applied to gross claims (
+                          <InlineLatex math="E[C_{\mathrm{gross}}]" />) before plan coverage and COB to obtain net covered claims (
+                          <InlineLatex math="E[C_{\mathrm{net}}]" />).
+                        </>
+                      }
                       formula={`\\begin{aligned}I_{\\mathrm{PhilHealth}}&=${calculatedApplication.philHealthKonsultaActive === "Yes" ? 1 : 0},\\quad I_{\\mathrm{parentHMO}}=${calculatedApplication.parentHmoDependent === "Yes" ? 1 : 0}\\\\d_{\\mathrm{COB}}&=\\min\\!\\left(0.35,0.12I_{\\mathrm{PhilHealth}}+0.25I_{\\mathrm{parentHMO}}\\right)=${formatEquationNumber(breakdown.cobDiscount)}\\\\E[C_{\\mathrm{net}}]&=E[C_{\\mathrm{gross}}]\\times f_{\\mathrm{trend}}\\times AV\\times(1-d_{\\mathrm{COB}})\\\\&=${formatEquationNumber(breakdown.expectedGrossClaimCost, 6)}\\times${formatEquationNumber(breakdown.trendFactor)}\\times${formatEquationNumber(breakdown.planActuarialValue)}\\times(1-${formatEquationNumber(breakdown.cobDiscount)})\\\\&=${formatEquationNumber(breakdown.expectedNetClaimCost, 6)}\\approx${formatPHP(quote.expectedNetClaimCost)}\\end{aligned}`}
                     />
                     <div className="flex justify-center py-1 text-primary" aria-hidden="true"><ArrowDown /></div>
@@ -649,7 +742,17 @@ formula={`\\begin{aligned}\\widehat C_s^{raw}&=\\boldsymbol\\beta_s\\cdot(1,a,I_
                     <CalculationStep
                       number={5}
                       title="Add riders and premium loadings"
-                      description={`N_r is the number of active riders (${breakdown.activeRiders}); q is the annual rider cost; t = term months ÷ 12. A 5% risk margin and annual fixed administration are added to pure premium; variable expenses and profit are loaded through the denominator.`}
+                      description={
+                        <>
+                          <InlineLatex math="N_r" /> is the number of active riders ({breakdown.activeRiders});{" "}
+                          <InlineLatex math="q" /> is the annual rider cost;{" "}
+                          <InlineLatex math="t = N_{\mathrm{months}} / 12" /> is the policy term in years, giving rider pure premium{" "}
+                          <InlineLatex math="P_{\mathrm{rider}}" />. A 5% risk margin (<InlineLatex math="r" />) and annual fixed administration (
+                          <InlineLatex math="A_{\mathrm{annual}}" />) are added to pure premium (<InlineLatex math="P_{\mathrm{pure}}" />); variable expenses (
+                          <InlineLatex math="v" />) and profit (<InlineLatex math="p" />) are loaded through the denominator to yield{" "}
+                          <InlineLatex math="P_{\mathrm{gross}}" />.
+                        </>
+                      }
                       formula={`\\begin{aligned}t&=\\frac{${quote.termMonths}}{12}=${formatEquationNumber(breakdown.termFraction)},\\quad P_{\\mathrm{rider}}=qN_rt=${formatEquationNumber(breakdown.annualRiderCost, 0)}\\times${breakdown.activeRiders}\\times${formatEquationNumber(breakdown.termFraction)}=${formatEquationNumber(breakdown.riderPurePremium, 4)}\\\\P_{\\mathrm{pure}}&=E[C_{\\mathrm{net}}]+P_{\\mathrm{rider}}=${formatEquationNumber(breakdown.expectedNetClaimCost, 4)}+${formatEquationNumber(breakdown.riderPurePremium, 4)}=${formatEquationNumber(breakdown.purePremium, 4)}\\\\P_{\\mathrm{gross}}&=\\frac{P_{\\mathrm{pure}}(1+r)+A_{\\mathrm{annual}}t}{1-v-p}\\\\&=\\frac{${formatEquationNumber(breakdown.purePremium, 4)}(1+${formatEquationNumber(breakdown.riskMargin)})+${formatEquationNumber(breakdown.fixedAdminAnnual, 0)}(${formatEquationNumber(breakdown.termFraction)})}{1-${formatEquationNumber(breakdown.variableExpenseRatio)}-${formatEquationNumber(breakdown.profitMarginRatio)}}\\\\&=${formatEquationNumber(breakdown.grossPremium, 6)}\\approx${formatPHP(quote.grossPremium)}\\end{aligned}`}
                     />
                     <div className="flex justify-center py-1 text-primary" aria-hidden="true"><ArrowDown /></div>
@@ -657,7 +760,13 @@ formula={`\\begin{aligned}\\widehat C_s^{raw}&=\\boldsymbol\\beta_s\\cdot(1,a,I_
                     <CalculationStep
                       number={6}
                       title="Calculate the monthly premium"
-                      description={`N_months is the policy term length (${quote.termMonths} months). The term gross premium is rounded to cents by the pricing engine; the monthly installment is then computed from that rounded term premium and rounded to cents.`}
+                      description={
+                        <>
+                          <InlineLatex math="N_{\mathrm{months}}" /> is the policy term length ({quote.termMonths} months). The term gross premium (
+                          <InlineLatex math="P_{\mathrm{gross}}" />) is rounded to cents (<InlineLatex math="P_{\mathrm{term,rounded}}" />) by the pricing engine; the monthly installment (
+                          <InlineLatex math="P_{\mathrm{monthly}}" />) is then computed from that rounded term premium and rounded to cents.
+                        </>
+                      }
                       formula={`\\begin{aligned}P_{\\mathrm{term,rounded}}&=\\operatorname{round}(P_{\\mathrm{gross}},2)=${formatEquationNumber(quote.grossPremium, 2)}\\\\P_{\\mathrm{monthly}}&=\\operatorname{round}\\!\\left(\\frac{P_{\\mathrm{term,rounded}}}{N_{\\mathrm{months}}},2\\right)=\\operatorname{round}\\!\\left(\\frac{${formatEquationNumber(quote.grossPremium, 2)}}{${quote.termMonths}},2\\right)=${formatEquationNumber(quote.monthlyPremium, 2)}\\;\\mathrm{PHP/month}\\end{aligned}`}
                     />
                   </div>
@@ -666,7 +775,9 @@ formula={`\\begin{aligned}\\widehat C_s^{raw}&=\\boldsymbol\\beta_s\\cdot(1,a,I_
                 <aside aria-label="Entered values and results" className="min-h-0 overflow-y-auto border-t bg-slate-50/80 px-4 py-5 lg:border-l lg:border-t-0 sm:px-6">
                   <div className="mx-auto max-w-xl space-y-4">
                     <section className="rounded-xl bg-gradient-to-br from-amber-500 to-amber-700 p-5 text-white shadow-sm">
-                      <p className="text-sm opacity-90">Monthly premium · P_monthly</p>
+                      <p className="text-sm opacity-90">
+                        Monthly premium · <InlineLatex math="P_{\mathrm{monthly}}" />
+                      </p>
                       <p className="mt-1 text-3xl font-bold">{formatPHP(quote.monthlyPremium)}</p>
                       <p className="mt-2 text-sm opacity-90">
                         {formatPHP(quote.grossPremium)} total · {quote.termMonths} months
@@ -675,43 +786,245 @@ formula={`\\begin{aligned}\\widehat C_s^{raw}&=\\boldsymbol\\beta_s\\cdot(1,a,I_
                     <section className="rounded-lg border bg-white p-4">
                       <h3 className="font-semibold">Calculated claims and risk state</h3>
                       <dl className="mt-2 divide-y text-sm">
-                        <div className="flex justify-between gap-3 py-2"><dt className="text-muted-foreground">Expected gross claims · E[C_gross]</dt><dd className="text-right font-semibold">{formatPHP(quote.expectedGrossClaimCost)}</dd></div>
-                        <div className="flex justify-between gap-3 py-2"><dt className="text-muted-foreground">Expected net covered claims · E[C_net]</dt><dd className="text-right font-semibold">{formatPHP(quote.expectedNetClaimCost)}</dd></div>
-                        <div className="flex justify-between gap-3 py-2"><dt className="text-muted-foreground">Underwriting score · S_med</dt><dd className="text-right font-semibold">{formatEquationNumber(breakdown.underwritingScore)}</dd></div>
-                        <div className="flex justify-between gap-3 py-2"><dt className="text-muted-foreground">Selected state</dt><dd className="text-right font-semibold">{quote.stateLabel}</dd></div>
-                        <div className="flex justify-between gap-3 py-2"><dt className="text-muted-foreground">BMI</dt><dd className="text-right font-semibold">{formatEquationNumber(breakdown.bmi)} kg/m²</dd></div>
-                        <div className="flex justify-between gap-3 py-2"><dt className="text-muted-foreground">Monthly costs · C_R1, C_R2, C_R3, C_R4</dt><dd className="max-w-[13rem] text-right font-semibold">{breakdown.monthlyClaimCostByState.map((value) => formatPHP(value)).join(" · ")}</dd></div>
+                        <div className="flex justify-between gap-3 py-2">
+                          <dt className="text-muted-foreground">
+                            Expected gross claims · <InlineLatex math="E[C_{\mathrm{gross}}]" />
+                          </dt>
+                          <dd className="text-right font-semibold">{formatPHP(quote.expectedGrossClaimCost)}</dd>
+                        </div>
+                        <div className="flex justify-between gap-3 py-2">
+                          <dt className="text-muted-foreground">
+                            Expected net covered claims · <InlineLatex math="E[C_{\mathrm{net}}]" />
+                          </dt>
+                          <dd className="text-right font-semibold">{formatPHP(quote.expectedNetClaimCost)}</dd>
+                        </div>
+                        <div className="flex justify-between gap-3 py-2">
+                          <dt className="text-muted-foreground">
+                            Underwriting score · <InlineLatex math="S_{\mathrm{med}}" />
+                          </dt>
+                          <dd className="text-right font-semibold">{formatEquationNumber(breakdown.underwritingScore)}</dd>
+                        </div>
+                        <div className="flex justify-between gap-3 py-2">
+                          <dt className="text-muted-foreground">
+                            Selected state · <InlineLatex math={`R_{${breakdown.stateCode}}`} />
+                          </dt>
+                          <dd className="text-right font-semibold">{quote.stateLabel}</dd>
+                        </div>
+                        <div className="flex justify-between gap-3 py-2">
+                          <dt className="text-muted-foreground">
+                            <InlineLatex math="\mathrm{BMI}" />
+                          </dt>
+                          <dd className="text-right font-semibold">
+                            {formatEquationNumber(breakdown.bmi)} <InlineLatex math="\mathrm{kg/m^2}" />
+                          </dd>
+                        </div>
+                        <div className="flex justify-between gap-3 py-2">
+                          <dt className="text-muted-foreground">
+                            Monthly costs · <InlineLatex math="C_{R1}, C_{R2}, C_{R3}, C_{R4}" />
+                          </dt>
+                          <dd className="max-w-[13rem] text-right font-semibold">
+                            {breakdown.monthlyClaimCostByState.map((value) => formatPHP(value)).join(" · ")}
+                          </dd>
+                        </div>
                       </dl>
                     </section>
                     <section className="rounded-lg border bg-white p-4">
                       <h3 className="font-semibold">Applicant risk inputs</h3>
                       <p className="mt-1 text-xs text-muted-foreground">Variable name · entered value or derived value</p>
                       <dl className="mt-2 divide-y text-sm">
-                        {[
-                          ["a · age in years", calculatedApplication.age],
-                          ["sex · applicant sex", calculatedApplication.sex],
-                          ["I_f · female indicator", String(femaleIndicator)],
-                          ["H_cm · height in centimetres", `${calculatedApplication.heightCm} cm`],
-                          ["W_kg · weight in kilograms", `${calculatedApplication.weightKg} kg`],
-                          ["BMI · body mass index", `${formatEquationNumber(breakdown.bmi)} kg/m²`],
-                          ["condition · primary medical condition", calculatedApplication.primaryMedicalCondition],
-                          ["status · condition control", calculatedApplication.conditionControlStatus],
-                          ["recency · treatment / remission", calculatedApplication.yearsSinceTreatmentOrRemission],
-                          ["S_cond · condition score", String(breakdown.underwritingScoreDetails.conditionScore)],
-                          ["S_BMI,raw · pre-cap BMI score", String(breakdown.underwritingScoreDetails.rawBmiScore)],
-                          ["S_BMI · BMI risk score", String(breakdown.underwritingScoreDetails.bmiScore)],
-                          ["S_tob · tobacco score", String(breakdown.underwritingScoreDetails.tobaccoScore)],
-                          ["S_alc · alcohol score", String(breakdown.underwritingScoreDetails.alcoholScore)],
-                          ["S_narc · narcotics score", String(breakdown.underwritingScoreDetails.narcoticsScore)],
-                          ["O · outpatient consults (past year)", calculatedApplication.prior1YrOutpatientConsults],
-                          ["H · hospitalizations (past 2 years)", calculatedApplication.prior2YrHospitalizations],
-                          ["M · maintenance medication indicator", String(maintenanceMedicationIndicator)],
-                          ["T_tob · tobacco regression code", String(tobaccoCode)],
-                          ["DPA consent", calculatedApplication.dpaConsent],
-                          ["Guardian consent", calculatedApplication.under18GuardianConsent],
-                        ].map(([variable, value]) => (
-                          <div key={variable} className="flex justify-between gap-3 py-2">
-                            <dt className="text-muted-foreground">{variable}</dt>
+                        {(
+                          [
+                            {
+                              key: "a",
+                              label: (
+                                <>
+                                  <InlineLatex math="a" /> · age in years
+                                </>
+                              ),
+                              value: calculatedApplication.age,
+                            },
+                            {
+                              key: "sex",
+                              label: (
+                                <>
+                                  <InlineLatex math="\mathrm{sex}" /> · applicant sex
+                                </>
+                              ),
+                              value: calculatedApplication.sex,
+                            },
+                            {
+                              key: "I_f",
+                              label: (
+                                <>
+                                  <InlineLatex math="I_f" /> · female indicator
+                                </>
+                              ),
+                              value: String(femaleIndicator),
+                            },
+                            {
+                              key: "H_cm",
+                              label: (
+                                <>
+                                  <InlineLatex math="H_{\mathrm{cm}}" /> · height in centimetres
+                                </>
+                              ),
+                              value: `${calculatedApplication.heightCm} cm`,
+                            },
+                            {
+                              key: "W_kg",
+                              label: (
+                                <>
+                                  <InlineLatex math="W_{\mathrm{kg}}" /> · weight in kilograms
+                                </>
+                              ),
+                              value: `${calculatedApplication.weightKg} kg`,
+                            },
+                            {
+                              key: "BMI",
+                              label: (
+                                <>
+                                  <InlineLatex math="\mathrm{BMI}" /> · body mass index
+                                </>
+                              ),
+                              value: (
+                                <>
+                                  {formatEquationNumber(breakdown.bmi)} <InlineLatex math="\mathrm{kg/m^2}" />
+                                </>
+                              ),
+                            },
+                            {
+                              key: "condition",
+                              label: (
+                                <>
+                                  <InlineLatex math="\mathrm{condition}" /> · primary medical condition
+                                </>
+                              ),
+                              value: calculatedApplication.primaryMedicalCondition,
+                            },
+                            {
+                              key: "status",
+                              label: (
+                                <>
+                                  <InlineLatex math="\mathrm{status}" /> · condition control
+                                </>
+                              ),
+                              value: calculatedApplication.conditionControlStatus,
+                            },
+                            {
+                              key: "recency",
+                              label: (
+                                <>
+                                  <InlineLatex math="\mathrm{recency}" /> · treatment / remission
+                                </>
+                              ),
+                              value: calculatedApplication.yearsSinceTreatmentOrRemission,
+                            },
+                            {
+                              key: "S_cond",
+                              label: (
+                                <>
+                                  <InlineLatex math="S_{\mathrm{cond}}" /> · condition score
+                                </>
+                              ),
+                              value: String(breakdown.underwritingScoreDetails.conditionScore),
+                            },
+                            {
+                              key: "S_BMI,raw",
+                              label: (
+                                <>
+                                  <InlineLatex math="S_{\mathrm{BMI,raw}}" /> · pre-cap{" "}
+                                  <InlineLatex math="\mathrm{BMI}" /> score
+                                </>
+                              ),
+                              value: String(breakdown.underwritingScoreDetails.rawBmiScore),
+                            },
+                            {
+                              key: "S_BMI",
+                              label: (
+                                <>
+                                  <InlineLatex math="S_{\mathrm{BMI}}" /> ·{" "}
+                                  <InlineLatex math="\mathrm{BMI}" /> risk score
+                                </>
+                              ),
+                              value: String(breakdown.underwritingScoreDetails.bmiScore),
+                            },
+                            {
+                              key: "S_tob",
+                              label: (
+                                <>
+                                  <InlineLatex math="S_{\mathrm{tob}}" /> · tobacco score
+                                </>
+                              ),
+                              value: String(breakdown.underwritingScoreDetails.tobaccoScore),
+                            },
+                            {
+                              key: "S_alc",
+                              label: (
+                                <>
+                                  <InlineLatex math="S_{\mathrm{alc}}" /> · alcohol score
+                                </>
+                              ),
+                              value: String(breakdown.underwritingScoreDetails.alcoholScore),
+                            },
+                            {
+                              key: "S_narc",
+                              label: (
+                                <>
+                                  <InlineLatex math="S_{\mathrm{narc}}" /> · narcotics score
+                                </>
+                              ),
+                              value: String(breakdown.underwritingScoreDetails.narcoticsScore),
+                            },
+                            {
+                              key: "O",
+                              label: (
+                                <>
+                                  <InlineLatex math="O" /> · outpatient consults (past year)
+                                </>
+                              ),
+                              value: calculatedApplication.prior1YrOutpatientConsults,
+                            },
+                            {
+                              key: "H",
+                              label: (
+                                <>
+                                  <InlineLatex math="H" /> · hospitalizations (past 2 years)
+                                </>
+                              ),
+                              value: calculatedApplication.prior2YrHospitalizations,
+                            },
+                            {
+                              key: "M",
+                              label: (
+                                <>
+                                  <InlineLatex math="M" /> · maintenance medication indicator
+                                </>
+                              ),
+                              value: String(maintenanceMedicationIndicator),
+                            },
+                            {
+                              key: "T_tob",
+                              label: (
+                                <>
+                                  <InlineLatex math="T_{\mathrm{tob}}" /> · tobacco regression code
+                                </>
+                              ),
+                              value: String(tobaccoCode),
+                            },
+                            {
+                              key: "DPA consent",
+                              label: "DPA consent",
+                              value: calculatedApplication.dpaConsent,
+                            },
+                            {
+                              key: "Guardian consent",
+                              label: "Guardian consent",
+                              value: calculatedApplication.under18GuardianConsent,
+                            },
+                          ] as Array<{ key: string; label: ReactNode; value: ReactNode }>
+                        ).map(({ key, label, value }) => (
+                          <div key={key} className="flex justify-between gap-3 py-2">
+                            <dt className="text-muted-foreground">{label}</dt>
                             <dd className="text-right font-medium">{value}</dd>
                           </div>
                         ))}
@@ -720,19 +1033,81 @@ formula={`\\begin{aligned}\\widehat C_s^{raw}&=\\boldsymbol\\beta_s\\cdot(1,a,I_
                     <section className="rounded-lg border bg-white p-4">
                       <h3 className="font-semibold">Coverage and adjustments</h3>
                       <dl className="mt-2 divide-y text-sm">
-                        {[
-                          ["Plan · actuarial value (AV)", `${calculatedApplication.selectedPlanTier} · ${formatEquationNumber(breakdown.planActuarialValue * 100, 0)}%`],
-                          ["Policy term", `${calculatedApplication.policyTerm} · ${quote.termMonths} months`],
-                          ["N_months · policy term length", `${quote.termMonths} months`],
-                          ["I_PhilHealth · active Konsulta indicator", `${calculatedApplication.philHealthKonsultaActive} (${calculatedApplication.philHealthKonsultaActive === "Yes" ? 1 : 0})`],
-                          ["I_parentHMO · HMO dependent indicator", `${calculatedApplication.parentHmoDependent} (${calculatedApplication.parentHmoDependent === "Yes" ? 1 : 0})`],
-                          ["d_COB · coordination discount", `${formatEquationNumber(breakdown.cobDiscount * 100, 0)}%`],
-                          ["Hazardous hobby rider", calculatedApplication.hazardousHobbyRiderRequested],
-                          ["Maternity rider", calculatedApplication.maternityRiderRequested],
-                          ["N_r · active rider count", String(breakdown.activeRiders)],
-                        ].map(([variable, value]) => (
-                          <div key={variable} className="flex justify-between gap-3 py-2">
-                            <dt className="text-muted-foreground">{variable}</dt>
+                        {(
+                          [
+                            {
+                              key: "AV",
+                              label: (
+                                <>
+                                  Plan · actuarial value (<InlineLatex math="AV" />)
+                                </>
+                              ),
+                              value: `${calculatedApplication.selectedPlanTier} · ${formatEquationNumber(breakdown.planActuarialValue * 100, 0)}%`,
+                            },
+                            {
+                              key: "Policy term",
+                              label: "Policy term",
+                              value: `${calculatedApplication.policyTerm} · ${quote.termMonths} months`,
+                            },
+                            {
+                              key: "N_months",
+                              label: (
+                                <>
+                                  <InlineLatex math="N_{\mathrm{months}}" /> · policy term length
+                                </>
+                              ),
+                              value: `${quote.termMonths} months`,
+                            },
+                            {
+                              key: "I_PhilHealth",
+                              label: (
+                                <>
+                                  <InlineLatex math="I_{\mathrm{PhilHealth}}" /> · active Konsulta indicator
+                                </>
+                              ),
+                              value: `${calculatedApplication.philHealthKonsultaActive} (${calculatedApplication.philHealthKonsultaActive === "Yes" ? 1 : 0})`,
+                            },
+                            {
+                              key: "I_parentHMO",
+                              label: (
+                                <>
+                                  <InlineLatex math="I_{\mathrm{parentHMO}}" /> · HMO dependent indicator
+                                </>
+                              ),
+                              value: `${calculatedApplication.parentHmoDependent} (${calculatedApplication.parentHmoDependent === "Yes" ? 1 : 0})`,
+                            },
+                            {
+                              key: "d_COB",
+                              label: (
+                                <>
+                                  <InlineLatex math="d_{\mathrm{COB}}" /> · coordination discount
+                                </>
+                              ),
+                              value: `${formatEquationNumber(breakdown.cobDiscount * 100, 0)}%`,
+                            },
+                            {
+                              key: "Hazardous hobby rider",
+                              label: "Hazardous hobby rider",
+                              value: calculatedApplication.hazardousHobbyRiderRequested,
+                            },
+                            {
+                              key: "Maternity rider",
+                              label: "Maternity rider",
+                              value: calculatedApplication.maternityRiderRequested,
+                            },
+                            {
+                              key: "N_r",
+                              label: (
+                                <>
+                                  <InlineLatex math="N_r" /> · active rider count
+                                </>
+                              ),
+                              value: String(breakdown.activeRiders),
+                            },
+                          ] as Array<{ key: string; label: ReactNode; value: ReactNode }>
+                        ).map(({ key, label, value }) => (
+                          <div key={key} className="flex justify-between gap-3 py-2">
+                            <dt className="text-muted-foreground">{label}</dt>
                             <dd className="text-right font-medium">{value}</dd>
                           </div>
                         ))}
