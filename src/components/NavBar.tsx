@@ -19,22 +19,42 @@ export default function NavBar() {
   const isDashboardPage = pathname === "/dashboard";
 
   return (
-    <header className="fixed top-0 left-0 right-0 z-50 backdrop-blur-lg bg-background/80 border-b">
+    <header
+      className={`fixed top-0 left-0 right-0 z-50 border-b ${
+        isDashboardPage
+          ? "dashboard-nav h-14 bg-[#f7f6f2]"
+          : "backdrop-blur-lg bg-background/80"
+      }`}
+    >
       <nav
         aria-label="Main navigation"
-        className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex items-center justify-between"
+        className={`flex items-center justify-between ${
+          isDashboardPage
+            ? "h-full w-full px-3 py-0"
+            : "max-w-7xl mx-auto px-4 sm:px-6 py-3"
+        }`}
       >
         <Link
           href="/"
-          className="flex items-center gap-2 no-underline group rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ust-gold"
+          className={`flex items-center gap-2 no-underline group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ust-gold ${
+            isDashboardPage ? "" : "rounded-md"
+          }`}
         >
           <Image
             src={fav}
             alt="TigerCare"
-            className="h-8 w-auto sm:h-10 object-contain transition-transform group-hover:scale-105"
+            className={`w-auto object-contain ${
+              isDashboardPage
+                ? "h-6"
+                : "h-8 sm:h-10 transition-transform group-hover:scale-105"
+            }`}
             priority
           />
-          <span className="text-2xl sm:text-3xl font-extrabold tracking-tight">
+          <span
+            className={`font-extrabold tracking-tight ${
+              isDashboardPage ? "text-lg" : "text-2xl sm:text-3xl"
+            }`}
+          >
             <span className="text-ust-gold">Tiger</span>
             <span className="text-tiger-brown">Care</span>
           </span>
@@ -42,17 +62,21 @@ export default function NavBar() {
             src={paw}
             alt=""
             aria-hidden="true"
-            className="h-8 w-auto sm:h-10 object-contain opacity-80 transition-transform group-hover:rotate-12"
+            className={`w-auto object-contain opacity-80 ${
+              isDashboardPage
+                ? "h-6"
+                : "h-8 sm:h-10 transition-transform group-hover:rotate-12"
+            }`}
           />
         </Link>
 
         {isLoading ? (
-          <div className="flex items-center gap-2">
+          <div className={`flex items-center ${isDashboardPage ? "gap-1" : "gap-2"}`}>
             <div className="h-9 w-24 rounded-md bg-muted animate-pulse" />
             <div className="h-9 w-20 rounded-md bg-muted animate-pulse" />
           </div>
         ) : (
-          <div className="flex items-center gap-2">
+          <div className={`flex items-center ${isDashboardPage ? "gap-1" : "gap-2"}`}>
             {isPremiumPage && (
               <Button variant="ghost" size="sm" onClick={() => router.push("/")}>
                 <Home className="h-4 w-4 sm:mr-2" />

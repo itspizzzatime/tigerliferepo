@@ -44,9 +44,9 @@ function StatBars({
                 </span>
               </span>
             </div>
-            <div className="mt-1 h-1.5 rounded-full bg-stone-100 overflow-hidden">
+            <div className="mt-1 h-1.5 bg-stone-100 overflow-hidden">
               <div
-                className="h-full rounded-full bg-ust-gold"
+                className="h-full bg-ust-gold"
                 style={{
                   width: `${total ? (item.value / total) * 100 : 0}%`,
                 }}
@@ -71,8 +71,8 @@ export default function CohortRiskCharts({
       {/* Row 1: Markov Risk States + Top Medical Conditions */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-2.5">
         <Panel
-          title="Initial Risk State (df_claims.csv)"
-          subtitle="Stage 1 Markov underwriting state distribution"
+          title="Initial risk state"
+          subtitle="Stage 1 underwriting distribution"
         >
           <div className="h-[230px] flex flex-col justify-between">
             <div className="h-[140px]">
@@ -133,8 +133,8 @@ export default function CohortRiskCharts({
 
         <div className="lg:col-span-2">
           <Panel
-            title="Primary Medical Conditions (Excluding 'None')"
-            subtitle={`Healthy baseline ('None'): ${data.noneConditionStat.count.toLocaleString("en-PH")} students (avg ${formatPHP(data.noneConditionStat.meanAnnualClaim)}/yr)`}
+            title="Primary medical conditions"
+            subtitle={`Healthy baseline: ${data.noneConditionStat.count.toLocaleString("en-PH")} students · avg ${formatPHP(data.noneConditionStat.meanAnnualClaim)}/yr`}
           >
             <div className="h-[230px]">
               <ResponsiveContainer width="100%" height="100%">
@@ -161,7 +161,7 @@ export default function CohortRiskCharts({
                     dataKey="count"
                     name="Students"
                     fill={BRAND.amber}
-                    radius={[0, 3, 3, 0]}
+                    isAnimationActive={false}
                   />
                 </BarChart>
               </ResponsiveContainer>
@@ -174,7 +174,7 @@ export default function CohortRiskCharts({
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-2.5">
         <Panel
           title="Age Distribution by Risk State"
-          subtitle="Ages 16–25 across R1–R4 (df_claims.csv)"
+          subtitle="Ages 16–25 across risk states R1–R4"
         >
           <div className="h-[230px]">
             <ResponsiveContainer width="100%" height="100%">
@@ -186,25 +186,28 @@ export default function CohortRiskCharts({
                 <XAxis dataKey="age" tick={{ fontSize: 11 }} />
                 <YAxis tick={{ fontSize: 10 }} />
                 <Tooltip />
-                <Legend wrapperStyle={{ fontSize: 10 }} />
-                <Bar dataKey="Low" stackId="a" fill={BRAND.sage} name="Low (R1)" />
+                <Legend verticalAlign="top" align="right" height={22} wrapperStyle={{ fontSize: 10 }} />
+                <Bar dataKey="Low" stackId="a" fill={BRAND.sage} name="Low (R1)" isAnimationActive={false} />
                 <Bar
                   dataKey="Moderate"
                   stackId="a"
                   fill={BRAND.amber}
                   name="Moderate (R2)"
+                  isAnimationActive={false}
                 />
                 <Bar
                   dataKey="High"
                   stackId="a"
                   fill={BRAND.terracotta}
                   name="High (R3)"
+                  isAnimationActive={false}
                 />
                 <Bar
                   dataKey="Critical"
                   stackId="a"
                   fill={BRAND.rust}
                   name="Critical (R4)"
+                  isAnimationActive={false}
                 />
               </BarChart>
             </ResponsiveContainer>
@@ -237,20 +240,20 @@ export default function CohortRiskCharts({
                       : [val.toLocaleString("en-PH"), name]
                   }
                 />
-                <Legend wrapperStyle={{ fontSize: 10 }} />
+                <Legend verticalAlign="top" align="right" height={22} wrapperStyle={{ fontSize: 10 }} />
                 <Bar
                   yAxisId="left"
                   dataKey="count"
                   name="Students"
                   fill={BRAND.amber}
-                  radius={[3, 3, 0, 0]}
+                  isAnimationActive={false}
                 />
                 <Bar
                   yAxisId="right"
                   dataKey="meanAnnualClaim"
                   name="Mean Claim"
                   fill={BRAND.brown}
-                  radius={[3, 3, 0, 0]}
+                  isAnimationActive={false}
                 />
               </BarChart>
             </ResponsiveContainer>
@@ -261,7 +264,7 @@ export default function CohortRiskCharts({
       {/* Row 3: Academic Units (Colleges) */}
       <Panel
         title="Enrollment & Mean Annual Claim by College / Faculty"
-        subtitle="All 17 UST academic units from df_claims.csv"
+        subtitle="All 17 academic units"
       >
         <div className="h-[280px]">
           <ResponsiveContainer width="100%" height="100%">
@@ -296,20 +299,20 @@ export default function CohortRiskCharts({
                     : [val.toLocaleString("en-PH"), name]
                 }
               />
-              <Legend wrapperStyle={{ fontSize: 10 }} />
+              <Legend verticalAlign="top" align="right" height={22} wrapperStyle={{ fontSize: 10 }} />
               <Bar
                 yAxisId="left"
                 dataKey="count"
                 name="Students"
                 fill={BRAND.amber}
-                radius={[3, 3, 0, 0]}
+                isAnimationActive={false}
               />
               <Bar
                 yAxisId="right"
                 dataKey="meanAnnualClaim"
                 name="Mean Claim"
                 fill={BRAND.brown}
-                radius={[3, 3, 0, 0]}
+                isAnimationActive={false}
               />
             </BarChart>
           </ResponsiveContainer>
@@ -318,8 +321,8 @@ export default function CohortRiskCharts({
 
       {/* Row 4: Consents & Admin Coverage Profile */}
       <Panel
-        title="RA 10173 Consents, Admin & Coverage Elections (df_admin.csv + df_claims.csv)"
-        subtitle="Compliance screening, payer identity, plan tiers, and COB coverage flags"
+        title="Consents, administration & coverage"
+        subtitle="Compliance, payer identity, plan tiers and coverage flags"
       >
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
           <StatBars
@@ -358,9 +361,9 @@ export default function CohortRiskCharts({
                         {f.yes.toLocaleString("en-PH")} Yes ({pct.toFixed(1)}%)
                       </span>
                     </div>
-                    <div className="mt-1 h-1.5 rounded-full bg-stone-100 overflow-hidden">
+                    <div className="mt-1 h-1.5 bg-stone-100 overflow-hidden">
                       <div
-                        className="h-full rounded-full bg-[#7C9070]"
+                        className="h-full bg-[#7C9070]"
                         style={{ width: `${pct}%` }}
                       />
                     </div>

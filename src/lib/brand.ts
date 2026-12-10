@@ -8,17 +8,24 @@ export const BRAND = {
 } as const;
 
 export function formatPHP(amount: number, compact = true): string {
+  const isNegative = amount < 0;
+  const absoluteAmount = Math.abs(amount);
+  let formatted: string;
+
   if (compact) {
-    if (Math.abs(amount) >= 1_000_000) {
-      return `₱${(amount / 1_000_000).toFixed(1)}M`;
+    if (absoluteAmount >= 1_000_000) {
+      formatted = `₱${(absoluteAmount / 1_000_000).toFixed(1)}M`;
+    } else if (absoluteAmount >= 1_000) {
+      formatted = `₱${(absoluteAmount / 1_000).toFixed(1)}k`;
+    } else {
+      formatted = `₱${absoluteAmount.toFixed(0)}`;
     }
-    if (Math.abs(amount) >= 1_000) {
-      return `₱${(amount / 1_000).toFixed(1)}k`;
-    }
-    return `₱${amount.toFixed(0)}`;
+  } else {
+    formatted = `₱${absoluteAmount.toLocaleString("en-PH", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    })}`;
   }
-  return `₱${amount.toLocaleString("en-PH", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  })}`;
+
+  return isNegative ? `(${formatted})` : formatted;
 }

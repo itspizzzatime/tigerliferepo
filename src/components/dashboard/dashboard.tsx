@@ -25,17 +25,17 @@ export default function DashboardClient({
     useState<(typeof TABS)[number]["id"]>("cohort");
 
   return (
-    <div className="min-h-screen bg-stone-50">
+    <div className="dashboard-shell">
       <NavBar />
-      <div className="max-w-7xl mx-auto px-3 sm:px-4 pt-20 pb-6 space-y-3">
+      <div className="dashboard-workspace">
         <DashboardHeader />
         <KpiStrip kpis={data.kpis} />
-        <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_300px] gap-4 items-start">
-          <div className="min-w-0 space-y-3">
+        <div className="dashboard-split">
+          <main className="dashboard-main min-w-0">
             <div
               role="tablist"
               aria-label="Dashboard sections"
-              className="flex items-center gap-1 border-b border-stone-200 overflow-x-auto"
+              className="dashboard-tabs"
             >
               {TABS.map((tab) => (
                 <button
@@ -44,18 +44,13 @@ export default function DashboardClient({
                   role="tab"
                   aria-selected={activeTab === tab.id}
                   onClick={() => setActiveTab(tab.id)}
-                  className={`relative px-3 py-2 text-xs font-medium whitespace-nowrap transition-colors ${
+                  className={`dashboard-tab ${
                     activeTab === tab.id
-                      ? "text-tiger-brown"
-                      : "text-stone-500 hover:text-stone-700"
+                      ? "dashboard-tab-active"
+                      : ""
                   }`}
                 >
                   {tab.label}
-                  <span
-                    className={`absolute -bottom-px left-0 right-0 h-[2px] rounded-full bg-ust-gold transition-transform origin-left ${
-                      activeTab === tab.id ? "scale-x-100" : "scale-x-0"
-                    }`}
-                  />
                 </button>
               ))}
             </div>
@@ -78,11 +73,11 @@ export default function DashboardClient({
                 <PricingActuarialCharts data={data.pricingAndActuarial} />
               </div>
             )}
-          </div>
+          </main>
 
-          <div className="xl:sticky xl:top-20">
+          <aside className="dashboard-sidebar">
             <SidebarSummaryPanel data={data} />
-          </div>
+          </aside>
         </div>
       </div>
     </div>

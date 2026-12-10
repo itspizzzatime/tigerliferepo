@@ -48,7 +48,7 @@ export default function ClaimsAnalysisCharts({
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-2.5">
         <Panel
           title="12-Month Gross Claims by Component & Risk State"
-          subtitle="Outpatient, Pharmacy, and Inpatient/ER claims (df_claims.csv)"
+          subtitle="Outpatient, pharmacy and inpatient / emergency claims"
         >
           <div className="flex justify-end gap-1 mb-1">
             <button
@@ -92,7 +92,7 @@ export default function ClaimsAnalysisCharts({
                     name,
                   ]}
                 />
-                <Legend wrapperStyle={{ fontSize: 10 }} />
+                <Legend verticalAlign="top" align="right" height={22} wrapperStyle={{ fontSize: 10 }} />
                 <Bar
                   dataKey={
                     claimMetric === "mean" ? "outpatientMean" : "outpatientTotal"
@@ -100,6 +100,7 @@ export default function ClaimsAnalysisCharts({
                   stackId="c"
                   name="Outpatient"
                   fill={BRAND.sage}
+                  isAnimationActive={false}
                 />
                 <Bar
                   dataKey={
@@ -108,6 +109,7 @@ export default function ClaimsAnalysisCharts({
                   stackId="c"
                   name="Pharmacy"
                   fill={BRAND.amber}
+                  isAnimationActive={false}
                 />
                 <Bar
                   dataKey={
@@ -116,6 +118,7 @@ export default function ClaimsAnalysisCharts({
                   stackId="c"
                   name="Inpatient / ER"
                   fill={BRAND.rust}
+                  isAnimationActive={false}
                 />
               </BarChart>
             </ResponsiveContainer>
@@ -124,7 +127,7 @@ export default function ClaimsAnalysisCharts({
 
         <Panel
           title="Annual Gross Claim Severity Distribution"
-          subtitle={`Zero-claim students: ${zeroClaimPct}% · Stop-loss cap ₱450,000`}
+          subtitle={`Zero-claim rate ${zeroClaimPct}% · Stop-loss cap ₱450,000`}
         >
           <div className="h-[246px]">
             <ResponsiveContainer width="100%" height="100%">
@@ -151,7 +154,7 @@ export default function ClaimsAnalysisCharts({
                   dataKey="count"
                   name="Students"
                   fill={BRAND.amber}
-                  radius={[3, 3, 0, 0]}
+                  isAnimationActive={false}
                 />
               </BarChart>
             </ResponsiveContainer>
@@ -163,7 +166,7 @@ export default function ClaimsAnalysisCharts({
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-2.5">
         <Panel
           title="Top 10 Conditions by Mean Annual Gross Claim"
-          subtitle="Component breakdown per student (df_claims.csv)"
+          subtitle="Claim component breakdown per student"
         >
           <div className="h-[260px]">
             <ResponsiveContainer width="100%" height="100%">
@@ -190,24 +193,27 @@ export default function ClaimsAnalysisCharts({
                     name,
                   ]}
                 />
-                <Legend wrapperStyle={{ fontSize: 10 }} />
+                <Legend verticalAlign="top" align="right" height={22} wrapperStyle={{ fontSize: 10 }} />
                 <Bar
                   dataKey="outpatientMean"
                   stackId="m"
                   name="Outpatient"
                   fill={BRAND.sage}
+                  isAnimationActive={false}
                 />
                 <Bar
                   dataKey="pharmacyMean"
                   stackId="m"
                   name="Pharmacy"
                   fill={BRAND.amber}
+                  isAnimationActive={false}
                 />
                 <Bar
                   dataKey="inpatientMean"
                   stackId="m"
                   name="Inpatient"
                   fill={BRAND.rust}
+                  isAnimationActive={false}
                 />
               </BarChart>
             </ResponsiveContainer>
@@ -216,7 +222,7 @@ export default function ClaimsAnalysisCharts({
 
         <Panel
           title="Mean Annual Claim by Lifestyle & Exposure Factor"
-          subtitle="Compare tobacco, alcohol, campus placement, sport, and hobby cohorts"
+          subtitle="Tobacco, alcohol, placement, sport and hobby cohorts"
         >
           <div className="flex flex-wrap gap-1 mb-2">
             {EXPOSURE_TABS.map((tab) => (
@@ -263,7 +269,7 @@ export default function ClaimsAnalysisCharts({
                   dataKey="meanAnnualClaim"
                   name="Mean Annual Claim"
                   fill={BRAND.terracotta}
-                  radius={[0, 3, 3, 0]}
+                  isAnimationActive={false}
                 />
               </BarChart>
             </ResponsiveContainer>
@@ -275,7 +281,7 @@ export default function ClaimsAnalysisCharts({
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-2.5">
         <Panel
           title="Simulated 12-Month Outpatient Visits"
-          subtitle="Sim_OP_Visits_12m frequency across 25,000 students"
+          subtitle="Annual outpatient visit frequency"
         >
           <div className="h-[190px]">
             <ResponsiveContainer width="100%" height="100%">
@@ -296,7 +302,7 @@ export default function ClaimsAnalysisCharts({
                   dataKey="count"
                   name="Students"
                   fill={BRAND.amber}
-                  radius={[3, 3, 0, 0]}
+                  isAnimationActive={false}
                 />
               </BarChart>
             </ResponsiveContainer>
@@ -305,7 +311,7 @@ export default function ClaimsAnalysisCharts({
 
         <Panel
           title="Simulated 12-Month Hospitalization Events"
-          subtitle="Sim_Hosp_Events_12m frequency across 25,000 students"
+          subtitle="Annual hospitalization frequency"
         >
           <div className="h-[190px]">
             <ResponsiveContainer width="100%" height="100%">
@@ -326,7 +332,7 @@ export default function ClaimsAnalysisCharts({
                   dataKey="count"
                   name="Students"
                   fill={BRAND.rust}
-                  radius={[3, 3, 0, 0]}
+                  isAnimationActive={false}
                 />
               </BarChart>
             </ResponsiveContainer>

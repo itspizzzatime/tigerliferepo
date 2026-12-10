@@ -51,29 +51,29 @@ export default function PricingActuarialCharts({
       {/* Row 1: Portfolio MC Backtest + Plan Tier Pricing */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-2.5">
         <Panel
-          title="Portfolio Monte Carlo Solvency Backtest (portfolio_mc_summary.csv)"
+          title="Portfolio Monte Carlo solvency backtest"
           subtitle={`${mc.insurableStudents.toLocaleString("en-PH")} insurable students · P(MLR > 85%) = ${mc.probExceed85Pct}% · P(MLR > 100%) = ${mc.probExceed100Pct}%`}
         >
-          <div className="grid grid-cols-4 gap-1.5 mb-2.5">
-            <div className="rounded bg-stone-50 border border-stone-200 p-2 text-center">
+          <div className="grid grid-cols-4 divide-x divide-stone-200 border-y border-stone-200 mb-2">
+            <div className="px-2 py-1 text-center">
               <p className="text-[10px] text-stone-500">Expected MLR</p>
               <p className="text-sm font-bold text-[#4F5F47]">
                 {mc.expectedMlrPct.toFixed(2)}%
               </p>
             </div>
-            <div className="rounded bg-stone-50 border border-stone-200 p-2 text-center">
+            <div className="px-2 py-1 text-center">
               <p className="text-[10px] text-stone-500">P95 MLR</p>
               <p className="text-sm font-bold text-tiger-brown">
                 {mc.p95MlrPct.toFixed(2)}%
               </p>
             </div>
-            <div className="rounded bg-stone-50 border border-stone-200 p-2 text-center">
+            <div className="px-2 py-1 text-center">
               <p className="text-[10px] text-stone-500">P99 MLR</p>
               <p className="text-sm font-bold text-amber-700">
                 {mc.p99MlrPct.toFixed(2)}%
               </p>
             </div>
-            <div className="rounded bg-stone-50 border border-stone-200 p-2 text-center">
+            <div className="px-2 py-1 text-center">
               <p className="text-[10px] text-stone-500">TVaR99 MLR</p>
               <p className="text-sm font-bold text-rust">
                 {mc.tvar99MlrPct.toFixed(2)}%
@@ -99,7 +99,7 @@ export default function PricingActuarialCharts({
                   dataKey="value"
                   name="Amount (PHP)"
                   fill={BRAND.amber}
-                  radius={[3, 3, 0, 0]}
+                  isAnimationActive={false}
                 />
               </BarChart>
             </ResponsiveContainer>
@@ -108,7 +108,7 @@ export default function PricingActuarialCharts({
 
         <Panel
           title="Mean Term Gross Premium vs Expected Net Claim by Plan Tier"
-          subtitle="student_pricing_results.csv (Basic AV 70%, Standard AV 80%, Plus AV 85%)"
+          subtitle="Basic AV 70% · Standard AV 80% · Plus AV 85%"
         >
           <div className="h-[246px]">
             <ResponsiveContainer width="100%" height="100%">
@@ -128,24 +128,24 @@ export default function PricingActuarialCharts({
                     name,
                   ]}
                 />
-                <Legend wrapperStyle={{ fontSize: 10 }} />
+                <Legend verticalAlign="top" align="right" height={22} wrapperStyle={{ fontSize: 10 }} />
                 <Bar
                   dataKey="meanGrossPremium"
                   name="Mean Gross Premium"
                   fill={BRAND.brown}
-                  radius={[3, 3, 0, 0]}
+                  isAnimationActive={false}
                 />
                 <Bar
                   dataKey="meanExpectedNetClaim"
                   name="Expected Net Claim"
                   fill={BRAND.amber}
-                  radius={[3, 3, 0, 0]}
+                  isAnimationActive={false}
                 />
                 <Bar
                   dataKey="meanMcGrossLoss"
                   name="MC Gross Loss"
                   fill={BRAND.terracotta}
-                  radius={[3, 3, 0, 0]}
+                  isAnimationActive={false}
                 />
               </BarChart>
             </ResponsiveContainer>
@@ -183,18 +183,18 @@ export default function PricingActuarialCharts({
                     name,
                   ]}
                 />
-                <Legend wrapperStyle={{ fontSize: 10 }} />
+                <Legend verticalAlign="top" align="right" height={22} wrapperStyle={{ fontSize: 10 }} />
                 <Bar
                   dataKey="meanMonthlyPremium"
                   name="Mean Monthly Premium"
                   fill={BRAND.sage}
-                  radius={[3, 3, 0, 0]}
+                  isAnimationActive={false}
                 />
                 <Bar
                   dataKey="meanGrossPremium"
                   name="Mean Term Premium"
                   fill={BRAND.amber}
-                  radius={[3, 3, 0, 0]}
+                  isAnimationActive={false}
                 />
               </BarChart>
             </ResponsiveContainer>
@@ -203,7 +203,7 @@ export default function PricingActuarialCharts({
 
         <Panel
           title="Monte Carlo Loss Tail by Risk State (R1–R3)"
-          subtitle="Mean MC Expected vs P95 & P99 annual gross loss (student_pricing_results.csv)"
+          subtitle="Expected, P95 and P99 annual gross loss"
         >
           <div className="h-[220px]">
             <ResponsiveContainer width="100%" height="100%">
@@ -223,24 +223,24 @@ export default function PricingActuarialCharts({
                     name,
                   ]}
                 />
-                <Legend wrapperStyle={{ fontSize: 10 }} />
+                <Legend verticalAlign="top" align="right" height={22} wrapperStyle={{ fontSize: 10 }} />
                 <Bar
                   dataKey="meanMcExpectedAnnual"
                   name="MC Expected"
                   fill={BRAND.sage}
-                  radius={[3, 3, 0, 0]}
+                  isAnimationActive={false}
                 />
                 <Bar
                   dataKey="meanMcP95Annual"
                   name="MC P95"
                   fill={BRAND.amber}
-                  radius={[3, 3, 0, 0]}
+                  isAnimationActive={false}
                 />
                 <Bar
                   dataKey="meanMcP99Annual"
                   name="MC P99"
                   fill={BRAND.rust}
-                  radius={[3, 3, 0, 0]}
+                  isAnimationActive={false}
                 />
               </BarChart>
             </ResponsiveContainer>
@@ -250,8 +250,8 @@ export default function PricingActuarialCharts({
 
       {/* Row 3: Stage 3 MLR Regression Coefficients */}
       <Panel
-        title="Stage 3 State-Specific MLR Coefficients (mlr_stage3_coefficients.csv)"
-        subtitle="OLS monthly cost weights across Low (R1), Moderate (R2), and High (R3)"
+        title="Stage 3 MLR coefficients by risk state"
+        subtitle="OLS monthly cost weights across R1, R2 and R3"
       >
         <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
           <div className="flex gap-3 text-[11px] text-stone-600">
@@ -300,18 +300,22 @@ export default function PricingActuarialCharts({
               />
               <YAxis
                 tick={{ fontSize: 10 }}
-                tickFormatter={(v) => `₱${v}`}
+                tickFormatter={(v) =>
+                  v < 0 ? `(₱${Math.abs(v).toFixed(2)})` : `₱${v.toFixed(2)}`
+                }
               />
               <Tooltip
                 formatter={(val: number, name: string) => [
-                  `₱${val.toFixed(2)} / unit`,
+                  val < 0
+                    ? `(₱${Math.abs(val).toFixed(2)}) / unit`
+                    : `₱${val.toFixed(2)} / unit`,
                   name,
                 ]}
               />
-              <Legend wrapperStyle={{ fontSize: 10 }} />
-              <Bar dataKey="R1" name="Low (R1)" fill={BRAND.sage} />
-              <Bar dataKey="R2" name="Moderate (R2)" fill={BRAND.amber} />
-              <Bar dataKey="R3" name="High (R3)" fill={BRAND.rust} />
+              <Legend verticalAlign="top" align="right" height={22} wrapperStyle={{ fontSize: 10 }} />
+              <Bar dataKey="R1" name="Low (R1)" fill={BRAND.sage} isAnimationActive={false} />
+              <Bar dataKey="R2" name="Moderate (R2)" fill={BRAND.amber} isAnimationActive={false} />
+              <Bar dataKey="R3" name="High (R3)" fill={BRAND.rust} isAnimationActive={false} />
             </BarChart>
           </ResponsiveContainer>
         </div>

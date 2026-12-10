@@ -63,6 +63,283 @@
   }
 }
 
+@layer components {
+  .dashboard-shell {
+    --dashboard-paper: #f7f6f2;
+    --dashboard-ink: #24231f;
+    --dashboard-line: #d7d4cb;
+    height: 100vh;
+    overflow: hidden;
+    background: var(--dashboard-paper);
+    color: var(--dashboard-ink);
+    font-family: "IBM Plex Sans", sans-serif;
+  }
+
+  .dashboard-workspace {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    padding-top: 3.5rem;
+  }
+
+  .dashboard-nav button {
+    height: 28px;
+    padding: 0 0.5rem;
+    border-radius: 0;
+    font-size: 11px;
+  }
+
+  .dashboard-heading {
+    display: flex;
+    align-items: baseline;
+    gap: 0.65rem;
+    min-height: 38px;
+    padding: 0 0.85rem;
+    border-bottom: 1px solid var(--dashboard-line);
+  }
+
+  .dashboard-kicker {
+    color: #77736a;
+    font-size: 11px;
+  }
+
+  .dashboard-heading h1 {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+
+  .dashboard-kpis {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    height: 52px;
+    overflow-x: auto;
+    border-bottom: 1px solid var(--dashboard-line);
+  }
+
+  .dashboard-kpi {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    padding: 0 0.8rem;
+    border-right: 1px solid var(--dashboard-line);
+  }
+
+  .dashboard-kpi-label {
+    overflow: hidden;
+    color: #77736a;
+    font-size: 10px;
+    line-height: 1.15;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .dashboard-kpi-value {
+    overflow: hidden;
+    font-family: "IBM Plex Mono", monospace;
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    font-weight: 500;
+    line-height: 1.2;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .dashboard-split {
+    display: grid;
+    min-height: 0;
+    flex: 1;
+    grid-template-columns: minmax(0, 1fr) 292px;
+  }
+
+  .dashboard-main,
+  .dashboard-sidebar {
+    min-height: 0;
+    overflow-y: auto;
+    scrollbar-color: #bdb9af transparent;
+    scrollbar-width: thin;
+  }
+
+  .dashboard-main {
+    padding: 0 0.75rem 1rem;
+  }
+
+  .dashboard-sidebar {
+    border-left: 1px solid var(--dashboard-line);
+    padding: 0 0.65rem 1rem;
+  }
+
+  .dashboard-tabs {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    display: flex;
+    height: 34px;
+    gap: 0;
+    overflow-x: auto;
+    border-bottom: 1px solid var(--dashboard-line);
+    background: var(--dashboard-paper);
+  }
+
+  .dashboard-tab {
+    position: relative;
+    flex: 0 0 auto;
+    height: 33px;
+    padding: 0 0.85rem;
+    border: 0;
+    border-bottom: 1px solid transparent;
+    background: transparent;
+    color: #77736a;
+    font-size: 11px;
+    white-space: nowrap;
+  }
+
+  .dashboard-tab:hover,
+  .dashboard-tab-active {
+    color: var(--dashboard-ink);
+  }
+
+  .dashboard-tab-active {
+    border-bottom-color: #8b5e2a;
+    font-weight: 600;
+  }
+
+  .dashboard-panel {
+    min-width: 0;
+    border: 1px solid var(--dashboard-line);
+    background: #fbfaf7;
+  }
+
+  .dashboard-panel-header {
+    padding: 0.5rem 0.65rem 0.4rem;
+    border-bottom: 1px solid #e4e1d9;
+  }
+
+  .dashboard-panel-header h2 {
+    margin: 0;
+    color: #39372f;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.35;
+  }
+
+  .dashboard-panel-header p {
+    margin: 2px 0 0;
+    color: #77736a;
+    font-size: 10px;
+    line-height: 1.35;
+  }
+
+  .dashboard-panel-content {
+    padding: 0.55rem 0.65rem;
+  }
+
+  .dashboard-panel-content button {
+    height: 26px;
+    padding: 0 0.5rem;
+    border: 1px solid var(--dashboard-line);
+    border-radius: 0;
+    font-size: 10px;
+    line-height: 1;
+  }
+
+  .dashboard-sidebar [class*="rounded"] {
+    border-radius: 0;
+  }
+
+  .dashboard-sidebar .font-semibold,
+  .dashboard-sidebar .font-medium {
+    font-family: "IBM Plex Mono", monospace;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .dashboard-shell .recharts-cartesian-grid-horizontal line {
+    stroke: #e0ddd5;
+    stroke-dasharray: 2 3;
+  }
+
+  .dashboard-shell .recharts-cartesian-grid-vertical line {
+    display: none;
+  }
+
+  .dashboard-shell .recharts-legend-wrapper {
+    font-family: "IBM Plex Sans", sans-serif;
+    font-size: 10px;
+  }
+
+  .dashboard-shell .recharts-bar-rectangle {
+    transition: none !important;
+  }
+
+  .dashboard-shell,
+  .dashboard-main,
+  .dashboard-sidebar,
+  .dashboard-kpis {
+    scrollbar-color: #bdb9af transparent;
+    scrollbar-width: thin;
+  }
+
+  .dashboard-shell ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+
+  .dashboard-shell ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  .dashboard-shell ::-webkit-scrollbar-thumb {
+    background: #bdb9af;
+  }
+
+  .dashboard-shell .recharts-cartesian-axis-tick text {
+    fill: #77736a;
+    font-family: "IBM Plex Mono", monospace;
+    font-size: 10px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .dashboard-shell .recharts-default-tooltip {
+    border: 1px solid #bdb9af !important;
+    border-radius: 0 !important;
+    background: #fbfaf7 !important;
+    box-shadow: none !important;
+    font-family: "IBM Plex Mono", monospace;
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .dashboard-shell .recharts-tooltip-item,
+  .dashboard-shell .recharts-tooltip-label {
+    color: var(--dashboard-ink) !important;
+  }
+
+  .dashboard-shell table {
+    border-collapse: collapse;
+    font-size: 11px;
+  }
+
+  .dashboard-shell th,
+  .dashboard-shell td {
+    height: 26px;
+    padding-top: 0;
+    padding-bottom: 0;
+  }
+
+  .dashboard-shell th:not(:first-child),
+  .dashboard-shell td:not(:first-child) {
+    font-family: "IBM Plex Mono", monospace;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .dashboard-shell button {
+    border-radius: 0;
+  }
+}
+
 @layer utilities {
   @keyframes fade-in-up {
     from {
@@ -77,5 +354,41 @@
 
   .animate-fade-in-up {
     animation: fade-in-up 0.6s ease-out forwards;
+  }
+}
+
+@media (max-width: 1279px) {
+  .dashboard-shell {
+    height: auto;
+    min-height: 100vh;
+    overflow: visible;
+  }
+
+  .dashboard-workspace {
+    height: auto;
+    min-height: calc(100vh - 3.5rem);
+  }
+
+  .dashboard-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .dashboard-main,
+  .dashboard-sidebar {
+    overflow: visible;
+  }
+
+  .dashboard-sidebar {
+    border-top: 1px solid var(--dashboard-line);
+    border-left: 0;
+    padding-top: 0.65rem;
+  }
+}
+
+@media (max-width: 760px) {
+  .dashboard-kpis {
+    grid-template-columns: none;
+    grid-auto-columns: minmax(145px, 1fr);
+    grid-auto-flow: column;
   }
 }

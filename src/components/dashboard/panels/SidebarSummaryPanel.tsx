@@ -1,4 +1,3 @@
-import { CheckCircle2, FileCheck2, ShieldAlert } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import Panel from "../Panel";
 import { BRAND, formatPHP } from "@/lib/brand";
@@ -14,9 +13,7 @@ export default function SidebarSummaryPanel({
   return (
     <div className="space-y-3">
       <Panel
-        icon={FileCheck2}
-        title="Data & Compliance Summary"
-        iconColor="text-amber-600"
+        title="Compliance"
       >
         <div className="space-y-2 text-xs">
           <div className="flex items-center justify-between py-1 border-b border-stone-100">
@@ -48,20 +45,18 @@ export default function SidebarSummaryPanel({
       </Panel>
 
       <Panel
-        icon={recentSubmissions.length > 0 ? CheckCircle2 : ShieldAlert}
         title={
           recentSubmissions.length > 0
-            ? "Recent Submitted Applications"
-            : "Sample Cohort Records (df_claims.csv)"
+            ? "Recent submissions"
+            : "Cohort records"
         }
-        iconColor="text-amber-600"
       >
         {recentSubmissions.length > 0 ? (
           <div className="space-y-1.5">
             {recentSubmissions.map((sub) => (
               <div
                 key={sub.id}
-                className="flex items-center justify-between px-2 py-1.5 bg-stone-50 rounded-md"
+                className="flex items-center justify-between px-2 py-1.5 border-b border-stone-100"
               >
                 <div className="min-w-0">
                   <p className="text-xs font-medium text-stone-900 truncate">
@@ -88,7 +83,7 @@ export default function SidebarSummaryPanel({
             {cohortHighlights.map((rec) => (
               <div
                 key={rec.policyId}
-                className="flex items-center justify-between px-2 py-1.5 bg-stone-50 rounded-md"
+                className="flex items-center justify-between px-2 py-1.5 border-b border-stone-100"
               >
                 <div className="min-w-0">
                   <p className="text-xs font-medium text-stone-900 truncate">
