@@ -15,19 +15,19 @@ export default function HeroSection({ onStartApplication }: HeroSectionProps) {
         src={heroImage}
         alt="The facade of the University of Santo Tomas Main Building"
         fill
-        className="object-cover"
+        className="object-cover object-center"
         priority
       />
 
 
-      <div className="absolute inset-0 bg-gradient-to-t from-[#2A1608]/85 via-[#2A1608]/45 to-[#2A1608]/10" />
+      <div className="absolute inset-0 bg-gradient-to-t from-[#20170f]/90 via-[#20170f]/55 to-[#20170f]/15" />
 
     
       <div
         className="absolute inset-0"
         style={{
           background:
-            "radial-gradient(ellipse 60% 55% at 50% 55%, rgba(20,10,5,0.55) 0%, rgba(20,10,5,0) 70%)",
+            "radial-gradient(ellipse 60% 55% at 50% 55%, rgba(20,10,5,0.52) 0%, rgba(20,10,5,0) 70%)",
         }}
       />
 

@@ -72,7 +72,6 @@ export default function CohortRiskCharts({
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-2.5">
         <Panel
           title="Initial risk state"
-          subtitle="Stage 1 underwriting distribution"
         >
           <div className="h-[230px] flex flex-col justify-between">
             <div className="h-[140px]">

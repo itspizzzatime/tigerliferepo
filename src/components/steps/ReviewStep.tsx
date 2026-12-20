@@ -37,13 +37,6 @@ export default function ReviewStep({
   onBack,
   isSubmitting,
 }: ReviewStepProps) {
-  const heightM = Number(data.heightCm) / 100;
-  const weightKg = Number(data.weightKg);
-  const bmi =
-    heightM > 0 && weightKg > 0
-      ? (weightKg / (heightM * heightM)).toFixed(2)
-      : "";
-
   return (
     <div className="space-y-6">
       <div>
@@ -61,6 +54,10 @@ export default function ReviewStep({
               <h4 className="font-semibold text-primary">Student &amp; Academic Profile</h4>
             </div>
             <div className="grid gap-4 text-sm sm:grid-cols-2">
+              <ReviewField label="First name" value={data.firstName} />
+              <ReviewField label="Last name" value={data.lastName} />
+              <ReviewField label="Middle initial" value={data.middleInitial} />
+              <ReviewField label="Student number" value={data.studentNumber} />
               <ReviewField label="College / Faculty" value={data.collegeFaculty} testId="review-college" />
               <ReviewField label="Year Level" value={data.yearLevel} testId="review-year-level" />
               <ReviewField label="Age" value={data.age} testId="review-age" />
@@ -97,12 +94,17 @@ export default function ReviewStep({
             <div className="grid gap-4 text-sm sm:grid-cols-2">
               <ReviewField label="Height (cm)" value={data.heightCm} />
               <ReviewField label="Weight (kg)" value={data.weightKg} />
-              <ReviewField label="Calculated BMI" value={bmi ? `${bmi} kg/m²` : ""} />
               <ReviewField label="Biometric Source" value={data.biometricSource} />
               <ReviewField
                 label="Primary Medical Condition"
                 value={data.primaryMedicalCondition}
               />
+              {data.primaryMedicalCondition === "Other" && (
+                <ReviewField
+                  label="Other medical condition"
+                  value={data.otherMedicalCondition}
+                />
+              )}
               <ReviewField
                 label="Condition Control Status"
                 value={data.conditionControlStatus}

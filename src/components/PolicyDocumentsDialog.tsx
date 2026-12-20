@@ -109,9 +109,9 @@ export default function PolicyDocumentsDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-xl">
         <DialogHeader>
-          <DialogTitle>Estimate documents</DialogTitle>
+          <DialogTitle>Personal documents</DialogTitle>
           <DialogDescription>
-            Review your saved estimate and download a copy for your records.
+            View or download the estimate statement and methodology for your account.
           </DialogDescription>
         </DialogHeader>
         <section className="rounded-md border bg-[#f7f6f2] p-4">

@@ -24,8 +24,6 @@ export default function PricingActuarialCharts({
     "total",
   );
 
-  const mc = data.portfolioMc;
-
   // Reshape mlrCoefficients for grouped BarChart by feature across R1, R2, R3
   const featureRows = (data.mlrCoefficients[0]?.features || []).map((f, idx) => {
     const r1 = data.mlrCoefficients.find((c) => c.stateCode === 1)?.features[idx];
@@ -39,73 +37,10 @@ export default function PricingActuarialCharts({
     };
   });
 
-  const mcBacktestChart = [
-    { label: "Gross Premium", value: mc.totalGrossPremium, fill: BRAND.brown },
-    { label: "Expected Claims", value: mc.expectedNetClaims },
-    { label: "P95 Claims", value: mc.p95NetClaims },
-    { label: "P99 Claims", value: mc.p99NetClaims },
-  ];
-
   return (
     <div className="space-y-3">
-      {/* Row 1: Portfolio MC Backtest + Plan Tier Pricing */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-2.5">
-        <Panel
-          title="Portfolio Monte Carlo solvency backtest"
-          subtitle={`${mc.insurableStudents.toLocaleString("en-PH")} insurable students · P(MLR > 85%) = ${mc.probExceed85Pct}% · P(MLR > 100%) = ${mc.probExceed100Pct}%`}
-        >
-          <div className="grid grid-cols-4 divide-x divide-stone-200 border-y border-stone-200 mb-2">
-            <div className="px-2 py-1 text-center">
-              <p className="text-[10px] text-stone-500">Expected MLR</p>
-              <p className="text-sm font-bold text-[#4F5F47]">
-                {mc.expectedMlrPct.toFixed(2)}%
-              </p>
-            </div>
-            <div className="px-2 py-1 text-center">
-              <p className="text-[10px] text-stone-500">P95 MLR</p>
-              <p className="text-sm font-bold text-tiger-brown">
-                {mc.p95MlrPct.toFixed(2)}%
-              </p>
-            </div>
-            <div className="px-2 py-1 text-center">
-              <p className="text-[10px] text-stone-500">P99 MLR</p>
-              <p className="text-sm font-bold text-amber-700">
-                {mc.p99MlrPct.toFixed(2)}%
-              </p>
-            </div>
-            <div className="px-2 py-1 text-center">
-              <p className="text-[10px] text-stone-500">TVaR99 MLR</p>
-              <p className="text-sm font-bold text-rust">
-                {mc.tvar99MlrPct.toFixed(2)}%
-              </p>
-            </div>
-          </div>
-          <div className="h-[185px]">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart
-                data={mcBacktestChart}
-                margin={{ top: 8, right: 12, left: 4, bottom: 0 }}
-              >
-                <CartesianGrid strokeDasharray="3 3" />
-                <XAxis dataKey="label" tick={{ fontSize: 10 }} />
-                <YAxis
-                  tick={{ fontSize: 10 }}
-                  tickFormatter={(v) => formatPHP(v)}
-                />
-                <Tooltip
-                  formatter={(val: number) => [formatPHP(val, false), "PHP"]}
-                />
-                <Bar
-                  dataKey="value"
-                  name="Amount (PHP)"
-                  fill={BRAND.amber}
-                  isAnimationActive={false}
-                />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-        </Panel>
-
+      {/* Plan Tier Pricing */}
+      <div className="grid grid-cols-1 gap-2.5">
         <Panel
           title="Mean Term Gross Premium vs Expected Net Claim by Plan Tier"
           subtitle="Basic AV 70% · Standard AV 80% · Plus AV 85%"
@@ -141,20 +76,14 @@ export default function PricingActuarialCharts({
                   fill={BRAND.amber}
                   isAnimationActive={false}
                 />
-                <Bar
-                  dataKey="meanMcGrossLoss"
-                  name="MC Gross Loss"
-                  fill={BRAND.terracotta}
-                  isAnimationActive={false}
-                />
               </BarChart>
             </ResponsiveContainer>
           </div>
         </Panel>
       </div>
 
-      {/* Row 2: COB Discount Impact + MC Tail Loss by State */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-2.5">
+      {/* Coordination of Benefits */}
+      <div className="grid grid-cols-1 gap-2.5">
         <Panel
           title="Coordination of Benefits (COB) Discount Impact"
           subtitle="Mean monthly & term gross premium across COB tiers"
@@ -201,51 +130,6 @@ export default function PricingActuarialCharts({
           </div>
         </Panel>
 
-        <Panel
-          title="Monte Carlo Loss Tail by Risk State (R1–R3)"
-          subtitle="Expected, P95 and P99 annual gross loss"
-        >
-          <div className="h-[220px]">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart
-                data={data.mlrVsMcByState}
-                margin={{ top: 10, right: 12, left: 0, bottom: 0 }}
-              >
-                <CartesianGrid strokeDasharray="3 3" />
-                <XAxis dataKey="state" tick={{ fontSize: 10 }} />
-                <YAxis
-                  tick={{ fontSize: 10 }}
-                  tickFormatter={(v) => formatPHP(v)}
-                />
-                <Tooltip
-                  formatter={(val: number, name: string) => [
-                    formatPHP(val, false),
-                    name,
-                  ]}
-                />
-                <Legend verticalAlign="top" align="right" height={22} wrapperStyle={{ fontSize: 10 }} />
-                <Bar
-                  dataKey="meanMcExpectedAnnual"
-                  name="MC Expected"
-                  fill={BRAND.sage}
-                  isAnimationActive={false}
-                />
-                <Bar
-                  dataKey="meanMcP95Annual"
-                  name="MC P95"
-                  fill={BRAND.amber}
-                  isAnimationActive={false}
-                />
-                <Bar
-                  dataKey="meanMcP99Annual"
-                  name="MC P99"
-                  fill={BRAND.rust}
-                  isAnimationActive={false}
-                />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-        </Panel>
       </div>
 
       {/* Row 3: Stage 3 MLR Regression Coefficients */}

@@ -1,5 +1,6 @@
 "use client";
 
+import type { KeyboardEvent, PointerEvent } from "react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { ApplicationData } from "../ApplicationModal";
@@ -7,6 +8,11 @@ import type { ApplicationData } from "../ApplicationModal";
 interface HealthInfoStepProps {
   data: ApplicationData;
   updateData: (data: Partial<ApplicationData>) => void;
+  activeField?: keyof ApplicationData;
+  treatmentOrRemissionDate: string;
+  setTreatmentOrRemissionDate: (date: string) => void;
+  isCurrentlyTreated: boolean;
+  setIsCurrentlyTreated: (currentlyTreated: boolean) => void;
 }
 
 interface SelectFieldProps {
@@ -16,6 +22,10 @@ interface SelectFieldProps {
   options: string[];
   onChange: (value: string) => void;
   disabled?: boolean;
+  screenReaderLabel?: boolean;
+  optionDescriptions?: Record<string, string>;
+  optionLabels?: Record<string, string>;
+  helperText?: string;
 }
 
 function SelectField({
@@ -25,25 +35,213 @@ function SelectField({
   options,
   onChange,
   disabled = false,
+  screenReaderLabel = false,
+  optionDescriptions,
+  optionLabels,
+  helperText,
 }: SelectFieldProps) {
   return (
     <div className="space-y-2">
-      <Label htmlFor={id}>{label} *</Label>
-      <select
+      <Label htmlFor={id} className={screenReaderLabel ? "sr-only" : ""}>
+        {label} *
+      </Label>
+      {screenReaderLabel && (optionDescriptions || optionLabels) ? (
+        <fieldset>
+          <legend className="sr-only">{label}</legend>
+          <div className="grid grid-cols-1 gap-3">
+            {options.map((option) => (
+              <label key={option} className="cursor-pointer">
+                <input
+                  type="radio"
+                  name={id}
+                  value={option}
+                  checked={value === option}
+                  onChange={() => onChange(option)}
+                  required
+                  disabled={disabled}
+                  className="peer sr-only"
+                />
+                <span className="flex min-h-16 flex-col justify-center px-2 py-3 transition-colors peer-checked:font-semibold peer-checked:text-tiger-brown peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-ust-gold">
+                  <span className="font-medium text-foreground">
+                    {optionLabels?.[option] ?? option}
+                  </span>
+                  {optionDescriptions?.[option] && (
+                    <span className="mt-1 text-sm leading-snug text-muted-foreground">
+                      {optionDescriptions[option]}
+                    </span>
+                  )}
+                </span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      ) : (
+        <select
+          id={id}
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
+          required
+          disabled={disabled}
+          className="min-h-14 w-full border-0 bg-transparent px-2 py-3 text-base shadow-none focus:outline-none focus:ring-0 disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          <option value="">Select an option</option>
+          {options.map((option) => (
+            <option key={option} value={option}>
+              {option}
+            </option>
+          ))}
+        </select>
+      )}
+      {helperText && <p className="text-sm text-muted-foreground">{helperText}</p>}
+    </div>
+  );
+}
+
+function NumberCounterField({
+  id,
+  label,
+  value,
+  min,
+  max,
+  onChange,
+  helperText,
+}: {
+  id: string;
+  label: string;
+  value: string;
+  min: number;
+  max: number;
+  onChange: (value: string) => void;
+  helperText: string;
+}) {
+  const numericValue = value === "" ? undefined : Number(value);
+  const changeBy = (amount: number) => {
+    if (numericValue === undefined) {
+      onChange(String(min));
+      return;
+    }
+    onChange(String(Math.min(max, Math.max(min, numericValue + amount))));
+  };
+
+  return (
+    <div className="space-y-3">
+      <Label htmlFor={id} className="sr-only">{label}</Label>
+      <div className="flex items-center justify-center gap-4">
+        <button
+          type="button"
+          onClick={() => changeBy(-1)}
+          disabled={numericValue === undefined || numericValue <= min}
+          aria-label={`Decrease ${label.toLowerCase()}`}
+          className="flex h-12 w-12 items-center justify-center rounded-full text-2xl font-medium text-tiger-brown transition-colors hover:text-ust-gold disabled:cursor-not-allowed disabled:opacity-40"
+        >
+          −
+        </button>
+        <Input
+          id={id}
+          type="number"
+          min={min}
+          max={max}
+          step="1"
+          required
+          value={value}
+          onChange={(event) => {
+            const nextValue = event.target.value;
+            if (nextValue === "") {
+              onChange("");
+              return;
+            }
+            const parsed = Number(nextValue);
+            if (Number.isInteger(parsed) && parsed >= min && parsed <= max) {
+              onChange(nextValue);
+            }
+          }}
+          aria-label={label}
+          className="h-14 w-28 border-0 bg-transparent text-center text-2xl font-semibold tabular-nums shadow-none focus-visible:outline-none focus-visible:ring-0 focus-visible:ring-offset-0"
+        />
+        <button
+          type="button"
+          onClick={() => changeBy(1)}
+          disabled={numericValue !== undefined && numericValue >= max}
+          aria-label={`Increase ${label.toLowerCase()}`}
+          className="flex h-12 w-12 items-center justify-center rounded-full text-2xl font-medium text-tiger-brown transition-colors hover:text-ust-gold disabled:cursor-not-allowed disabled:opacity-40"
+        >
+          +
+        </button>
+      </div>
+      <p className="text-center text-sm text-muted-foreground">{helperText}</p>
+    </div>
+  );
+}
+
+function MeasurementSliderField({
+  id,
+  label,
+  unit,
+  min,
+  max,
+  value,
+  onChange,
+  screenReaderLabel,
+}: {
+  id: string;
+  label: string;
+  unit: string;
+  min: number;
+  max: number;
+  value: string;
+  onChange: (value: string) => void;
+  screenReaderLabel: boolean;
+}) {
+  const sliderId = `${id}-slider`;
+  const handlePointerUp = (event: PointerEvent<HTMLInputElement>) => {
+    if (!value) onChange(event.currentTarget.value);
+  };
+  const handleKeyUp = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (!value) onChange(event.currentTarget.value);
+  };
+
+  return (
+    <div className="space-y-4">
+      <Label htmlFor={sliderId} className={screenReaderLabel ? "sr-only" : ""}>
+        {label} *
+      </Label>
+      <output
+        className="block text-center text-4xl font-semibold tabular-nums text-tiger-brown"
+        aria-live="polite"
+      >
+        {value ? `${value} ${unit}` : "Choose"}
+      </output>
+      <input
+        id={sliderId}
+        type="range"
+        min={min}
+        max={max}
+        step="1"
+        value={value || String(min)}
+        onChange={(event) => onChange(event.target.value)}
+        onPointerUp={handlePointerUp}
+        onKeyUp={handleKeyUp}
+        aria-label={label}
+        aria-valuetext={value ? `${value} ${unit}` : `Choose ${label.toLowerCase()}`}
+        className="h-3 w-full cursor-pointer accent-ust-gold"
+        data-testid={`slider-${id}`}
+      />
+      <div className="flex justify-between text-sm text-muted-foreground">
+        <span>{min} {unit}</span>
+        <span>{max} {unit}</span>
+      </div>
+      <Input
         id={id}
+        type="number"
+        min={min}
+        max={max}
+        step="1"
         value={value}
         onChange={(event) => onChange(event.target.value)}
         required
-        disabled={disabled}
-        className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-ring disabled:opacity-60 disabled:cursor-not-allowed"
-      >
-        <option value="">Select an option</option>
-        {options.map((option) => (
-          <option key={option} value={option}>
-            {option}
-          </option>
-        ))}
-      </select>
+        className="sr-only"
+        data-testid={`input-${id}`}
+      />
     </div>
   );
 }
@@ -69,9 +267,10 @@ const medicalConditions = [
   "Severe Congenital Disorder",
   "Severe Liver Disease",
   "Tuberculosis",
+  "Other",
 ];
 
-function getStatusOptionsForCondition(condition: string): string[] {
+export function getStatusOptionsForCondition(condition: string): string[] {
   if (!condition) {
     return [
       "Not Applicable",
@@ -80,7 +279,10 @@ function getStatusOptionsForCondition(condition: string): string[] {
       "Uncontrolled / Active / With Complications",
     ];
   }
-  if (condition === "None" || condition === "Resolved Acute Hospitalization") {
+  if (condition === "None") {
+    return ["Controlled / Stable"];
+  }
+  if (condition === "Resolved Acute Hospitalization") {
     return ["Not Applicable"];
   }
   if (
@@ -108,7 +310,7 @@ function getStatusOptionsForCondition(condition: string): string[] {
   return ["Controlled / Stable", "Uncontrolled / Active / With Complications"];
 }
 
-function getRecencyOptionsForCondition(condition: string, status: string): string[] {
+export function getRecencyOptionsForCondition(condition: string, status: string): string[] {
   if (
     condition === "None" ||
     condition === "Allergic Rhinitis" ||
@@ -159,18 +361,101 @@ function getRecencyOptionsForCondition(condition: string, status: string): strin
   ];
 }
 
+function getRecencyCategoryForDate(date: string, options: string[]): string {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return "";
+  const year = Number(date.slice(0, 4));
+  if (!Number.isInteger(year) || year > new Date().getFullYear()) return "";
+
+  const yearsAgo = new Date().getFullYear() - year;
+  if (yearsAgo < 2) {
+    if (options.includes("<2 Years / Active")) return "<2 Years / Active";
+    if (options.includes("Currently Active / <2 Years")) {
+      return "Currently Active / <2 Years";
+    }
+    return "";
+  }
+  if (yearsAgo <= 5 && options.includes("2-5 Years")) return "2-5 Years";
+  if (yearsAgo > 5 && options.includes(">5 Years")) return ">5 Years";
+  return "";
+}
+
+function getRecencyDateBounds(options: string[]): { min: string; max: string } {
+  const currentYear = new Date().getFullYear();
+  const supportsUnderTwoYears =
+    options.includes("<2 Years / Active") ||
+    options.includes("Currently Active / <2 Years");
+  const minYear = options.includes(">5 Years")
+    ? 1900
+    : options.includes("2-5 Years")
+      ? currentYear - 5
+      : currentYear - 1;
+  const maxYear = supportsUnderTwoYears
+    ? currentYear
+    : options.includes("2-5 Years")
+      ? currentYear - 2
+      : currentYear - 6;
+
+  const today = new Date();
+  const maxDate =
+    maxYear === currentYear
+      ? `${currentYear}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`
+      : `${maxYear}-12-31`;
+
+  return { min: `${minYear}-01-01`, max: maxDate };
+}
+
 export default function HealthInfoStep({
   data,
   updateData,
+  activeField,
+  treatmentOrRemissionDate,
+  setTreatmentOrRemissionDate,
+  isCurrentlyTreated,
+  setIsCurrentlyTreated,
 }: HealthInfoStepProps) {
-  const heightM = Number(data.heightCm) / 100;
-  const weightKg = Number(data.weightKg);
-  const bmi =
-    heightM > 0 && weightKg > 0 ? weightKg / (heightM * heightM) : null;
-  const needsBiometricAudit =
-    data.biometricSource === "Self-Reported" &&
-    bmi !== null &&
-    (bmi < 16 || bmi >= 30);
+  const showField = (field: keyof ApplicationData) =>
+    activeField === undefined || activeField === field;
+  const isSmokingOrVaping =
+    data.tobaccoOrVapeUse !== "" && data.tobaccoOrVapeUse !== "None";
+  const isDrinkingAlcohol =
+    data.alcoholUse !== "" && data.alcoholUse !== "None";
+
+  const handleSmokingStatusChange = (isUsing: boolean) => {
+    if (!isUsing) {
+      updateData({
+        tobaccoOrVapeUse: "None",
+        tobaccoVapeTimesPerWeek: "0",
+      });
+      return;
+    }
+
+    const frequency = Number(data.tobaccoVapeTimesPerWeek);
+    if (Number.isInteger(frequency) && frequency >= 1 && frequency <= 7) {
+      updateData({
+        tobaccoOrVapeUse:
+          frequency <= 2 ? "Occasional / Light" : "Current Regular Smoker / Vaper",
+      });
+    } else {
+      updateData({ tobaccoOrVapeUse: "Pending", tobaccoVapeTimesPerWeek: "" });
+    }
+  };
+
+  const handleSmokingFrequencyChange = (value: string) => {
+    const frequency = Number(value);
+    updateData({
+      tobaccoVapeTimesPerWeek: value,
+      tobaccoOrVapeUse:
+        value === ""
+          ? "Pending"
+          : frequency <= 2
+            ? "Occasional / Light"
+            : "Current Regular Smoker / Vaper",
+    });
+  };
+
+  const handleAlcoholStatusChange = (isDrinking: boolean) => {
+    updateData({ alcoholUse: isDrinking ? "Pending" : "None" });
+  };
 
   const statusOptions = getStatusOptionsForCondition(data.primaryMedicalCondition);
   const recencyOptions = getRecencyOptionsForCondition(
@@ -179,6 +464,8 @@ export default function HealthInfoStep({
   );
 
   const handleConditionChange = (primaryMedicalCondition: string) => {
+    setTreatmentOrRemissionDate("");
+    setIsCurrentlyTreated(false);
     const validStatuses = getStatusOptionsForCondition(primaryMedicalCondition);
     const nextStatus =
       validStatuses.length === 1
@@ -205,6 +492,8 @@ export default function HealthInfoStep({
 
     updateData({
       primaryMedicalCondition,
+      otherMedicalCondition:
+        primaryMedicalCondition === "Other" ? data.otherMedicalCondition : "",
       conditionControlStatus: nextStatus,
       yearsSinceTreatmentOrRemission: nextRecency,
       maintenanceMedication: nextMeds,
@@ -212,6 +501,8 @@ export default function HealthInfoStep({
   };
 
   const handleStatusChange = (conditionControlStatus: string) => {
+    setTreatmentOrRemissionDate("");
+    setIsCurrentlyTreated(false);
     const validRecencies = getRecencyOptionsForCondition(
       data.primaryMedicalCondition,
       conditionControlStatus,
@@ -228,84 +519,154 @@ export default function HealthInfoStep({
     });
   };
 
+  const handleTreatmentDateChange = (date: string) => {
+    setTreatmentOrRemissionDate(date);
+    setIsCurrentlyTreated(false);
+    updateData({
+      yearsSinceTreatmentOrRemission: getRecencyCategoryForDate(
+        date,
+        recencyOptions,
+      ),
+    });
+  };
+
+  const handleCurrentlyTreatedChange = (currentlyTreated: boolean) => {
+    setIsCurrentlyTreated(currentlyTreated);
+    if (currentlyTreated) {
+      setTreatmentOrRemissionDate("");
+      updateData({ yearsSinceTreatmentOrRemission: "Currently Active / <2 Years" });
+    } else {
+      updateData({ yearsSinceTreatmentOrRemission: "" });
+    }
+  };
+
+  const recencyDateBounds = getRecencyDateBounds(recencyOptions);
+
   return (
     <section className="space-y-6">
-      <div>
-        <h3 className="text-xl font-semibold mb-2">Health &amp; Lifestyle Information</h3>
-        <p className="text-muted-foreground">
-          Provide your biometrics, medical history, and lifestyle details used for underwriting.
+      {activeField === undefined && <div>
+        <h2 className="text-lg font-semibold text-[#282621]">Health and lifestyle</h2>
+        <p className="mt-1 text-sm text-[#77746e]">
+          Share the details we need to assess your coverage.
         </p>
-      </div>
+      </div>}
 
-      <div className="grid gap-4 sm:grid-cols-2">
-        <div className="space-y-2">
-          <Label htmlFor="heightCm">Height (cm) *</Label>
-          <Input
+      <div className={`grid gap-4 ${activeField ? "" : "sm:grid-cols-2"}`}>
+        {showField("heightCm") && (
+          <MeasurementSliderField
             id="heightCm"
-            type="number"
-            min="100"
-            max="250"
-            step="0.1"
-            placeholder="e.g. 165.0"
+            label="Height"
+            unit="cm"
+            min={100}
+            max={250}
             value={data.heightCm}
-            onChange={(event) => updateData({ heightCm: event.target.value })}
-            required
-            data-testid="input-height"
+            onChange={(heightCm) => updateData({ heightCm })}
+            screenReaderLabel={activeField !== undefined}
           />
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="weightKg">Weight (kg) *</Label>
-          <Input
+        )}
+        {showField("weightKg") && (
+          <MeasurementSliderField
             id="weightKg"
-            type="number"
-            min="25"
-            max="250"
-            step="0.1"
-            placeholder="e.g. 58.5"
+            label="Weight"
+            unit="kg"
+            min={25}
+            max={250}
             value={data.weightKg}
-            onChange={(event) => updateData({ weightKg: event.target.value })}
-            required
-            data-testid="input-weight"
+            onChange={(weightKg) => updateData({ weightKg })}
+            screenReaderLabel={activeField !== undefined}
           />
-        </div>
-
-        {bmi !== null && Number.isFinite(bmi) && (
-          <div className="sm:col-span-2 rounded-md border bg-muted/50 px-4 py-2.5 text-sm flex flex-wrap items-center justify-between gap-2">
-            <span>
-              Calculated BMI:{" "}
-              <strong className="text-foreground">{bmi.toFixed(2)} kg/m²</strong>
-            </span>
-            {needsBiometricAudit && (
-              <span className="text-xs text-amber-700 font-medium">
-                Note: Self-reported BMI outside 16.0–29.9 may require UST Health Service verification.
-              </span>
-            )}
+        )}
+        {showField("primaryMedicalCondition") && (
+          <div className="space-y-4">
+            <SelectField
+              id="hasMedicalCondition"
+              label="Have you been diagnosed with a medical condition?"
+              value={
+                data.primaryMedicalCondition === ""
+                  ? ""
+                  : data.primaryMedicalCondition === "None"
+                    ? "No"
+                    : "Yes"
+              }
+              options={["No", "Yes"]}
+              onChange={(value) => {
+                if (value === "No") {
+                  handleConditionChange("None");
+                } else {
+                  handleConditionChange("Pending");
+                }
+              }}
+              screenReaderLabel={activeField !== undefined}
+              optionDescriptions={{
+                No: "I do not have a known or diagnosed medical condition.",
+                Yes: "A health professional has diagnosed a condition. I will select it below.",
+              }}
+            />
+            {data.primaryMedicalCondition !== "" &&
+              data.primaryMedicalCondition !== "None" && (
+                <SelectField
+                  id="primaryMedicalCondition"
+                  label="Which condition were you diagnosed with?"
+                  value={data.primaryMedicalCondition}
+                  options={medicalConditions.filter(
+                    (condition) => condition !== "None",
+                  )}
+                  onChange={handleConditionChange}
+                  screenReaderLabel
+                  helperText="Choose the closest match to a diagnosis from a health professional."
+                />
+              )}
           </div>
         )}
-
-        <SelectField
-          id="biometricSource"
-          label="Biometric Source"
-          value={data.biometricSource}
-          options={["UST Health Service Record", "Self-Reported"]}
-          onChange={(biometricSource) => updateData({ biometricSource })}
-        />
-        <SelectField
-          id="primaryMedicalCondition"
-          label="Primary Medical Condition"
-          value={data.primaryMedicalCondition}
-          options={medicalConditions}
-          onChange={handleConditionChange}
-        />
-        <SelectField
+        {showField("otherMedicalCondition") &&
+          data.primaryMedicalCondition === "Other" && (
+              <div className="space-y-2">
+                <Label
+                  htmlFor="otherMedicalCondition"
+                  className={activeField ? "sr-only" : ""}
+                >
+                  Medical condition *
+                </Label>
+                <Input
+                  id="otherMedicalCondition"
+                  type="text"
+                  value={data.otherMedicalCondition}
+                  onChange={(event) =>
+                    updateData({ otherMedicalCondition: event.target.value })
+                  }
+                  placeholder="Enter the diagnosed condition"
+                  maxLength={120}
+                  pattern=".*\S.*"
+                  title="Enter the name of the diagnosed condition."
+                  required
+                  autoComplete="off"
+                  data-testid="input-other-medical-condition"
+                />
+                {activeField === undefined && (
+                  <p className="text-sm text-muted-foreground">
+                    Other conditions use a high-risk default until a condition-specific
+                    underwriting rule is available.
+                  </p>
+                )}
+              </div>
+          )}
+        {showField("conditionControlStatus") && <SelectField
           id="conditionControlStatus"
           label="Condition Control Status"
           value={data.conditionControlStatus}
           options={statusOptions}
           onChange={handleStatusChange}
           disabled={statusOptions.length === 1}
-        />
-        <SelectField
+          screenReaderLabel={activeField !== undefined}
+          optionLabels={{
+            "Not Applicable": "My condition is not applicable",
+            "Controlled / Stable": "My condition is controlled or stable",
+            "Full Remission": "My condition is in full remission",
+            "Uncontrolled / Active / With Complications":
+              "My condition is active or has complications",
+          }}
+        />}
+        {showField("maintenanceMedication") && <SelectField
           id="maintenanceMedication"
           label="Maintenance Medication"
           value={data.maintenanceMedication}
@@ -315,52 +676,151 @@ export default function HealthInfoStep({
               maintenanceMedication: maintenanceMedication as ApplicationData["maintenanceMedication"],
             })
           }
-        />
-        <SelectField
-          id="yearsSinceTreatmentOrRemission"
-          label="Years Since Treatment or Remission"
-          value={data.yearsSinceTreatmentOrRemission}
-          options={recencyOptions}
-          onChange={(yearsSinceTreatmentOrRemission) =>
-            updateData({ yearsSinceTreatmentOrRemission })
-          }
-          disabled={recencyOptions.length === 1}
-        />
-        <SelectField
+          screenReaderLabel={activeField !== undefined}
+          optionDescriptions={{
+            No: "I do not take ongoing prescription medication.",
+            Yes: "I take medication regularly for a continuing condition.",
+          }}
+        />}
+        {showField("yearsSinceTreatmentOrRemission") &&
+          recencyOptions.length > 1 && (
+            <div className="space-y-4">
+              <Label
+                htmlFor="treatmentOrRemissionDate"
+                className={activeField ? "sr-only" : ""}
+              >
+                Date of most recent treatment or remission *
+              </Label>
+              <Input
+                id="treatmentOrRemissionDate"
+                type="date"
+                value={treatmentOrRemissionDate}
+                min={recencyDateBounds.min}
+                max={recencyDateBounds.max}
+                required={!isCurrentlyTreated}
+                disabled={isCurrentlyTreated}
+                onChange={(event) => handleTreatmentDateChange(event.target.value)}
+                className="h-14 border-0 bg-transparent px-2 shadow-none focus-visible:ring-0"
+                data-testid="input-treatment-remission-date"
+              />
+              {recencyOptions.includes("Currently Active / <2 Years") && (
+                <label
+                  htmlFor="currentlyTreated"
+                  className="flex cursor-pointer items-start gap-3 py-2"
+                >
+                  <input
+                    id="currentlyTreated"
+                    type="checkbox"
+                    checked={isCurrentlyTreated}
+                    onChange={(event) =>
+                      handleCurrentlyTreatedChange(event.target.checked)
+                    }
+                    className="mt-1 h-5 w-5 shrink-0 accent-ust-gold"
+                    data-testid="checkbox-currently-treated"
+                  />
+                  <span className="font-medium text-[#282621]">
+                    My condition is currently being treated
+                  </span>
+                </label>
+              )}
+              <p className="text-sm text-muted-foreground">
+                Only the year is used to assign the matching treatment period.
+              </p>
+            </div>
+          )}
+        {showField("prior1YrOutpatientConsults") && <NumberCounterField
           id="prior1YrOutpatientConsults"
-          label="Prior 1-Year Outpatient Consults"
+          label="Outpatient consultations in the past year"
           value={data.prior1YrOutpatientConsults}
-          options={Array.from({ length: 9 }, (_, index) => String(index))}
-          onChange={(prior1YrOutpatientConsults) =>
-            updateData({ prior1YrOutpatientConsults })
-          }
-        />
-        <SelectField
+          min={0}
+          max={8}
+          onChange={(prior1YrOutpatientConsults) => updateData({ prior1YrOutpatientConsults })}
+          helperText="Count visits with a doctor or other health professional. Choose 0 if you had none."
+        />}
+        {showField("prior2YrHospitalizations") && <NumberCounterField
           id="prior2YrHospitalizations"
-          label="Prior 2-Year Hospitalizations"
+          label="Hospitalizations in the past two years"
           value={data.prior2YrHospitalizations}
-          options={["0", "1", "2", "3"]}
+          min={0}
+          max={3}
           onChange={(prior2YrHospitalizations) => updateData({ prior2YrHospitalizations })}
-        />
-        <SelectField
-          id="tobaccoOrVapeUse"
-          label="Tobacco or Vape Use"
-          value={data.tobaccoOrVapeUse}
-          options={[
-            "None",
-            "Occasional / Light",
-            "Current Regular Smoker / Vaper",
-          ]}
-          onChange={(tobaccoOrVapeUse) => updateData({ tobaccoOrVapeUse })}
-        />
-        <SelectField
-          id="alcoholUse"
-          label="Alcohol Use"
-          value={data.alcoholUse}
-          options={["None", "Occasional / Social", "Regular / Heavy"]}
-          onChange={(alcoholUse) => updateData({ alcoholUse })}
-        />
-        <SelectField
+          helperText="Choose 0 if you have not been hospitalized during this period."
+        />}
+        {showField("tobaccoOrVapeUse") && (
+          <div className="space-y-4">
+            <SelectField
+              id="tobaccoStatus"
+              label="Do you smoke or vape?"
+              value={
+                data.tobaccoOrVapeUse === ""
+                  ? ""
+                  : isSmokingOrVaping
+                    ? "Yes"
+                    : "No"
+              }
+              options={["No", "Yes"]}
+              onChange={(value) => handleSmokingStatusChange(value === "Yes")}
+              screenReaderLabel={activeField !== undefined}
+              optionDescriptions={{
+                No: "I do not smoke or use vape products.",
+                Yes: "I smoke or vape. I will tell you how often below.",
+              }}
+            />
+            {isSmokingOrVaping && (
+              <div className="py-5">
+                <h3 className="mb-1 text-base font-semibold text-foreground">
+                  How many times per week do you smoke or vape?
+                </h3>
+                <NumberCounterField
+                  id="tobaccoVapeTimesPerWeek"
+                  label="Smoking or vaping times per week"
+                  value={data.tobaccoVapeTimesPerWeek}
+                  min={1}
+                  max={7}
+                  onChange={handleSmokingFrequencyChange}
+                  helperText="1–2 times a week is categorized as Occasional / Light; 3–7 as Current Regular Smoker / Vaper."
+                />
+              </div>
+            )}
+          </div>
+        )}
+        {showField("alcoholUse") && (
+          <div className="space-y-4">
+            <SelectField
+              id="alcoholStatus"
+              label="Do you drink alcohol?"
+              value={
+                data.alcoholUse === ""
+                  ? ""
+                  : isDrinkingAlcohol
+                    ? "Yes"
+                    : "No"
+              }
+              options={["No", "Yes"]}
+              onChange={(value) => handleAlcoholStatusChange(value === "Yes")}
+              screenReaderLabel={activeField !== undefined}
+              optionDescriptions={{
+                No: "I do not drink alcohol.",
+                Yes: "I drink alcohol. Choose the closest pattern below.",
+              }}
+            />
+            {isDrinkingAlcohol && (
+              <SelectField
+                id="alcoholUse"
+                label="Which best describes your drinking?"
+                value={data.alcoholUse}
+                options={["Occasional / Social", "Regular / Heavy"]}
+                onChange={(alcoholUse) => updateData({ alcoholUse })}
+                screenReaderLabel
+                optionDescriptions={{
+                  "Occasional / Social": "I drink occasionally, usually at social events.",
+                  "Regular / Heavy": "I drink regularly or often consume larger amounts.",
+                }}
+              />
+            )}
+          </div>
+        )}
+        {showField("nonPrescribedNarcoticsUse") && <SelectField
           id="nonPrescribedNarcoticsUse"
           label="Non-Prescribed Narcotics Use"
           value={data.nonPrescribedNarcoticsUse}
@@ -370,7 +830,12 @@ export default function HealthInfoStep({
               nonPrescribedNarcoticsUse: nonPrescribedNarcoticsUse as ApplicationData["nonPrescribedNarcoticsUse"],
             })
           }
-        />
+          screenReaderLabel={activeField !== undefined}
+          optionDescriptions={{
+            No: "I have not used narcotics without a prescription.",
+            Yes: "I have used narcotics that were not prescribed to me.",
+          }}
+        />}
       </div>
 
     </section>

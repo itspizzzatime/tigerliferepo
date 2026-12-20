@@ -20,6 +20,10 @@ const PASSWORD_HASH_BYTES = 64;
 const REVIEW_STORAGE_LIMIT = 5000;
 
 const APPLICATION_FIELDS = new Set([
+  "firstName",
+  "lastName",
+  "middleInitial",
+  "studentNumber",
   "collegeFaculty",
   "yearLevel",
   "age",
@@ -30,12 +34,14 @@ const APPLICATION_FIELDS = new Set([
   "weightKg",
   "biometricSource",
   "primaryMedicalCondition",
+  "otherMedicalCondition",
   "conditionControlStatus",
   "maintenanceMedication",
   "yearsSinceTreatmentOrRemission",
   "prior1YrOutpatientConsults",
   "prior2YrHospitalizations",
   "tobaccoOrVapeUse",
+  "tobaccoVapeTimesPerWeek",
   "alcoholUse",
   "nonPrescribedNarcoticsUse",
   "extremeHobbyParticipation",

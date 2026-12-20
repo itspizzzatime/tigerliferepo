@@ -165,9 +165,9 @@
   "condition_profiles": {
     "None": {
       "mode": "by_status",
-      "status": "Not Applicable",
+      "status": "Controlled / Stable",
       "branches": {
-        "Not Applicable": {
+        "Controlled / Stable": {
           "maint_meds": {
             "values": ["Yes", "No"],
             "probs": [0.02, 0.98]

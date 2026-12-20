@@ -57,6 +57,8 @@ function getConditionScore(
     case "None":
     case "Resolved Acute Hospitalization":
       return 1;
+    case "Other":
+      return 9;
     case "Allergic Rhinitis":
     case "Mild Intermittent Asthma":
       return 2;
@@ -97,7 +99,7 @@ function getConditionScore(
     case "Chronic Kidney Disease":
       return isUncontrolled ? 16 : 12;
     default:
-      return 1;
+      return 9;
   }
 }
 

@@ -11,7 +11,7 @@ import SidebarSummaryPanel from "./panels/SidebarSummaryPanel";
 import type { DashboardDatasetPayload } from "@/lib/dashboardDatasets";
 
 const TABS = [
-  { id: "cohort", label: "Cohort & Risk" },
+  { id: "cohort", label: "EDA" },
   { id: "claims", label: "Claims Analysis" },
   { id: "pricing", label: "Pricing & Actuarial Model" },
 ] as const;

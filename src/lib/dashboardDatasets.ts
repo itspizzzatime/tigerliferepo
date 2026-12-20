@@ -63,7 +63,6 @@ export type TierSummaryRow = {
   meanMonthlyPremium: number;
   meanGrossPremium: number;
   meanExpectedNetClaim: number;
-  meanMcGrossLoss: number;
   impliedMlrPct: number;
 };
 
@@ -83,16 +82,6 @@ export type CobBreakdownRow = {
   count: number;
   meanMonthlyPremium: number;
   meanGrossPremium: number;
-};
-
-export type MlrVsMcStateRow = {
-  state: string;
-  count: number;
-  meanMlrPredMonthly: number;
-  meanMcExpectedAnnual: number;
-  meanMcP95Annual: number;
-  meanMcP99Annual: number;
-  meanProbEnterR4Pct: number;
 };
 
 export type MlrCoefRow = {
@@ -129,7 +118,6 @@ export type DashboardDatasetPayload = {
     insurablePricingCount: number;
     declinedR4Count: number;
     biometricVerifyFlags: number;
-    totalGrossClaims12m: number;
     zeroClaimPct: number;
     totalGrossPremium: number;
     expectedNetClaims: number;
@@ -170,19 +158,6 @@ export type DashboardDatasetPayload = {
     hospEventDistribution: { bucket: string; count: number }[];
   };
   pricingAndActuarial: {
-    portfolioMc: {
-      insurableStudents: number;
-      totalGrossPremium: number;
-      expectedNetClaims: number;
-      p95NetClaims: number;
-      p99NetClaims: number;
-      expectedMlrPct: number;
-      p95MlrPct: number;
-      p99MlrPct: number;
-      tvar99MlrPct: number;
-      probExceed85Pct: number;
-      probExceed100Pct: number;
-    };
     tierSummary: TierSummaryRow[];
     tierByStateMatrix: TierStateRow[];
     cobBreakdown: CobBreakdownRow[];
@@ -192,7 +167,6 @@ export type DashboardDatasetPayload = {
       meanMonthlyPremium: number;
       meanRiderPure: number;
     }[];
-    mlrVsMcByState: MlrVsMcStateRow[];
     mlrCoefficients: MlrCoefRow[];
   };
   recentSubmissions: RecentSubmission[];
@@ -201,7 +175,7 @@ export type DashboardDatasetPayload = {
     college: string;
     state: string;
     planTier: string;
-    annualGrossClaim: number;
+    expectedAnnualGrossClaim: number;
   }[];
 };
 
@@ -259,6 +233,248 @@ function readCsvRows(filename: string): { headers: string[]; rows: string[][] } 
   return { headers, rows };
 }
 
+type MlrModelConfig = {
+  component_split: {
+    enabled: boolean;
+    routine_features: string[];
+    inpatient_features: string[];
+  };
+  state_smed_bounds: Record<string, [number, number]>;
+  clamp_counterfactual_smed: boolean;
+  enforce_counterfactual_monotonicity: boolean;
+  min_monthly_cost_php: number;
+  catastrophic_r4_proxy_mult: number;
+};
+
+type DashboardMlrConfig = {
+  mlr: MlrModelConfig;
+  monte_carlo: {
+    default_horizon_months: number;
+    p_monthly: number[][];
+  };
+};
+
+type MlrComponentModel = {
+  intercept: number;
+  terms: { feature: string; claimIndex: number; coefficient: number }[];
+};
+
+type MlrStateModel = {
+  routine: MlrComponentModel;
+  inpatient: MlrComponentModel;
+};
+
+function requiredColumnIndex(
+  headers: string[],
+  column: string,
+  source: string,
+): number {
+  const index = headers.indexOf(column);
+  if (index < 0) {
+    throw new Error(`Missing required column "${column}" in ${source}.`);
+  }
+  return index;
+}
+
+function readFiniteNumber(
+  row: string[],
+  index: number,
+  context: string,
+): number {
+  const value = Number(row[index]);
+  if (!Number.isFinite(value)) {
+    throw new Error(`Expected a finite number for ${context}.`);
+  }
+  return value;
+}
+
+function createMlrExpectedAnnualScorer(
+  claimHeaders: string[],
+  coefficientHeaders: string[],
+  coefficientRows: string[][],
+  config: DashboardMlrConfig,
+): (claimRow: string[]) => number {
+  const { mlr, monte_carlo: monteCarlo } = config;
+  const split = mlr.component_split;
+  if (!split.enabled) {
+    throw new Error("Dashboard expected-claim scoring requires component MLR coefficients.");
+  }
+
+  const horizon = monteCarlo.default_horizon_months;
+  const transitions = monteCarlo.p_monthly;
+  if (
+    !Number.isInteger(horizon) ||
+    horizon < 1 ||
+    transitions.length !== 4 ||
+    transitions.some(
+      (row) =>
+        row.length !== 4 ||
+        row.some((probability) => !Number.isFinite(probability) || probability < 0) ||
+        Math.abs(row.reduce((total, probability) => total + probability, 0) - 1) >
+          1e-9,
+    )
+  ) {
+    throw new Error("Invalid monthly MLR projection configuration.");
+  }
+
+  const coefficientIndex = (column: string) =>
+    requiredColumnIndex(coefficientHeaders, column, "mlr_stage3_coefficients.csv");
+  const claimIndex = (column: string) =>
+    requiredColumnIndex(claimHeaders, column, "df_claims.csv");
+  const featureIndices = new Map<string, number>();
+  for (const feature of new Set([
+    ...split.routine_features,
+    ...split.inpatient_features,
+  ])) {
+    featureIndices.set(feature, claimIndex(feature));
+  }
+
+  const readComponentModel = (
+    row: string[],
+    component: "Routine" | "Inpatient",
+    features: string[],
+  ): MlrComponentModel => ({
+    intercept: readFiniteNumber(
+      row,
+      coefficientIndex(`${component}_Intercept`),
+      `${component} intercept`,
+    ),
+    terms: features.map((feature) => ({
+      feature,
+      claimIndex: featureIndices.get(feature)!,
+      coefficient: readFiniteNumber(
+        row,
+        coefficientIndex(`${component}_${feature}`),
+        `${component} coefficient for ${feature}`,
+      ),
+    })),
+  });
+
+  const stateCodeIndex = coefficientIndex("State_Code");
+  const stateModels = new Map<number, MlrStateModel>();
+  for (const row of coefficientRows) {
+    const stateCode = readFiniteNumber(row, stateCodeIndex, "MLR state code");
+    if (!Number.isInteger(stateCode) || stateCode < 1 || stateCode > 3) {
+      throw new Error(`Invalid MLR coefficient state code: ${stateCode}.`);
+    }
+    if (stateModels.has(stateCode)) {
+      throw new Error(`Duplicate MLR coefficients for state ${stateCode}.`);
+    }
+    stateModels.set(stateCode, {
+      routine: readComponentModel(row, "Routine", split.routine_features),
+      inpatient: readComponentModel(row, "Inpatient", split.inpatient_features),
+    });
+  }
+  for (const stateCode of [1, 2, 3]) {
+    if (!stateModels.has(stateCode)) {
+      throw new Error(`Missing MLR coefficients for state ${stateCode}.`);
+    }
+  }
+
+  const claimStateIndex = claimIndex("Initial_State_Code");
+  const policyIdIndex = claimIndex("Policy_ID");
+  const smedIndex = claimIndex("S_med");
+  const minMonthlyCost = mlr.min_monthly_cost_php;
+  const r4ProxyMultiplier = mlr.catastrophic_r4_proxy_mult;
+  if (
+    !Number.isFinite(minMonthlyCost) ||
+    minMonthlyCost < 0 ||
+    !Number.isFinite(r4ProxyMultiplier) ||
+    r4ProxyMultiplier < 0
+  ) {
+    throw new Error("Invalid MLR minimum cost or R4 proxy multiplier.");
+  }
+
+  return (claimRow) => {
+    const policyId = claimRow[policyIdIndex] || "unknown policy";
+    const initialState = readFiniteNumber(
+      claimRow,
+      claimStateIndex,
+      `Initial_State_Code for ${policyId}`,
+    );
+    if (!Number.isInteger(initialState) || initialState < 1 || initialState > 4) {
+      throw new Error(`Invalid initial state ${initialState} for ${policyId}.`);
+    }
+
+    const rawSmed = readFiniteNumber(claimRow, smedIndex, `S_med for ${policyId}`);
+    const monthlyCosts = [1, 2, 3].map((stateCode) => {
+      const bounds = mlr.state_smed_bounds[String(stateCode)];
+      if (!bounds) {
+        throw new Error(`Missing S_med bounds for MLR state ${stateCode}.`);
+      }
+      const scoreSmed = mlr.clamp_counterfactual_smed
+        ? Math.min(bounds[1], Math.max(bounds[0], rawSmed))
+        : rawSmed;
+      const model = stateModels.get(stateCode)!;
+      const componentPrediction = (component: MlrComponentModel) =>
+        Math.max(
+          0,
+          component.intercept +
+            component.terms.reduce((total, term) => {
+              const featureValue =
+                term.feature === "S_med"
+                  ? scoreSmed
+                  : readFiniteNumber(
+                      claimRow,
+                      term.claimIndex,
+                      `${term.feature} for ${policyId}`,
+                    );
+              return total + term.coefficient * featureValue;
+            }, 0),
+        );
+
+      return Math.max(
+        minMonthlyCost,
+        componentPrediction(model.routine) +
+          componentPrediction(model.inpatient),
+      );
+    });
+
+    if (mlr.enforce_counterfactual_monotonicity) {
+      if (initialState === 1) {
+        monthlyCosts[1] = Math.max(monthlyCosts[1], monthlyCosts[0]);
+        monthlyCosts[2] = Math.max(monthlyCosts[2], monthlyCosts[1]);
+      } else if (initialState === 2) {
+        monthlyCosts[0] = Math.min(monthlyCosts[0], monthlyCosts[1]);
+        monthlyCosts[2] = Math.max(monthlyCosts[2], monthlyCosts[1]);
+      } else if (initialState === 3) {
+        monthlyCosts[1] = Math.min(monthlyCosts[1], monthlyCosts[2]);
+        monthlyCosts[0] = Math.min(monthlyCosts[0], monthlyCosts[1]);
+      } else {
+        monthlyCosts[1] = Math.max(monthlyCosts[1], monthlyCosts[0]);
+        monthlyCosts[2] = Math.max(monthlyCosts[2], monthlyCosts[1]);
+      }
+    }
+    const stateCosts = [
+      monthlyCosts[0],
+      monthlyCosts[1],
+      monthlyCosts[2],
+      monthlyCosts[2] * r4ProxyMultiplier,
+    ];
+
+    let probabilities = [0, 0, 0, 0];
+    probabilities[initialState - 1] = 1;
+    let expectedGrossClaim = 0;
+    for (let month = 0; month < horizon; month += 1) {
+      expectedGrossClaim += probabilities.reduce(
+        (total, probability, state) => total + probability * stateCosts[state],
+        0,
+      );
+      if (month < horizon - 1) {
+        probabilities = transitions.map((_, nextState) =>
+          probabilities.reduce(
+            (total, probability, currentState) =>
+              total +
+              probability * transitions[currentState][nextState],
+            0,
+          ),
+        );
+      }
+    }
+    return expectedGrossClaim;
+  };
+}
+
 function buildStaticDatasetAggregates(): Omit<
   DashboardDatasetPayload,
   "recentSubmissions"
@@ -268,6 +484,22 @@ function buildStaticDatasetAggregates(): Omit<
   const pricingCsv = readCsvRows("student_pricing_results.csv");
   const mcCsv = readCsvRows("portfolio_mc_summary.csv");
   const coefCsv = readCsvRows("mlr_stage3_coefficients.csv");
+  const mlrConfigPath = path.join(
+    process.cwd(),
+    "analysis",
+    "pricing",
+    "config",
+    "markov_and_mlr.json",
+  );
+  const modelConfig = JSON.parse(
+    fs.readFileSync(mlrConfigPath, "utf-8"),
+  ) as DashboardMlrConfig;
+  const scoreExpectedAnnualGrossClaim = createMlrExpectedAnnualScorer(
+    claimsCsv.headers,
+    coefCsv.headers,
+    coefCsv.rows,
+    modelConfig,
+  );
 
   const cIdx = (col: string) => claimsCsv.headers.indexOf(col);
   const aIdx = (col: string) => adminCsv.headers.indexOf(col);
@@ -281,14 +513,10 @@ function buildStaticDatasetAggregates(): Omit<
     insurableStudents: Number(mcRow[mIdx("Insurable_Students")]),
     totalGrossPremium: Number(mcRow[mIdx("Total_Gross_Premium_PHP")]),
     expectedNetClaims: Number(mcRow[mIdx("Expected_Net_Claims_PHP")]),
-    p95NetClaims: Number(mcRow[mIdx("P95_Net_Claims_PHP")]),
-    p99NetClaims: Number(mcRow[mIdx("P99_Net_Claims_PHP")]),
     expectedMlrPct: Number(mcRow[mIdx("Expected_MLR_Pct")]),
     p95MlrPct: Number(mcRow[mIdx("P95_MLR_Pct")]),
     p99MlrPct: Number(mcRow[mIdx("P99_MLR_Pct")]),
     tvar99MlrPct: Number(mcRow[mIdx("TVaR99_MLR_Pct")]),
-    probExceed85Pct: Number(mcRow[mIdx("Prob_MLR_Exceeds_85Pct")]),
-    probExceed100Pct: Number(mcRow[mIdx("Prob_MLR_Exceeds_100Pct")]),
   };
 
   // Indices for df_claims
@@ -327,7 +555,6 @@ function buildStaticDatasetAggregates(): Omit<
   let compliantCohort = 0;
   let declinedR4Count = 0;
   let biometricVerifyFlags = 0;
-  let totalGrossClaims12m = 0;
   let zeroClaimCount = 0;
 
   const stateAgg = new Map<
@@ -424,6 +651,7 @@ function buildStaticDatasetAggregates(): Omit<
     const ip = Number(row[iIpClaim]);
     const gross = Number(row[iGrossClaim]);
     const monthly = Number(row[iMonthlyClaim]);
+    const expectedAnnualGrossClaim = scoreExpectedAnnualGrossClaim(row);
 
     const dpa = adminRow?.[iaDpa] || "Unknown";
     const guard = adminRow?.[iaGuard] || "Not Applicable";
@@ -434,7 +662,6 @@ function buildStaticDatasetAggregates(): Omit<
     }
     if (!eligible) declinedR4Count += 1;
     if (bioFlag) biometricVerifyFlags += 1;
-    totalGrossClaims12m += gross;
     if (gross === 0) zeroClaimCount += 1;
 
     // State aggregate
@@ -555,7 +782,7 @@ function buildStaticDatasetAggregates(): Omit<
         college: COLLEGE_SHORT_NAMES[college] || college,
         state: stateLabel,
         planTier: row[iTier],
-        annualGrossClaim: gross,
+        expectedAnnualGrossClaim,
       });
     }
   }
@@ -690,13 +917,6 @@ function buildStaticDatasetAggregates(): Omit<
   const ipPure = pIdx("Pure_Premium_PHP");
   const ipGross = pIdx("Gross_Premium_PHP");
   const ipMonthly = pIdx("Monthly_Gross_Premium_PHP");
-  const ipMcLoss = pIdx("MC_Expected_Gross_Loss_PHP");
-  const ipMcP95 = pIdx("MC_P95_Gross_Loss_PHP");
-  const ipMcP99 = pIdx("MC_P99_Gross_Loss_PHP");
-  const ipProbR4 = pIdx("MC_Prob_Enter_R4_Pct");
-  const ipMlrR1 = pIdx("MLR_Pred_R1_PHP");
-  const ipMlrR2 = pIdx("MLR_Pred_R2_PHP");
-  const ipMlrR3 = pIdx("MLR_Pred_R3_PHP");
 
   const tierAgg = new Map<
     string,
@@ -707,7 +927,6 @@ function buildStaticDatasetAggregates(): Omit<
       gross: number;
       netClaim: number;
       pure: number;
-      mcLoss: number;
     }
   >();
   const tierStateAgg = new Map<
@@ -730,17 +949,6 @@ function buildStaticDatasetAggregates(): Omit<
     number,
     { count: number; monthly: number; riderPure: number }
   >();
-  const mcStateAgg = new Map<
-    string,
-    {
-      count: number;
-      mlrMonthly: number;
-      mcExp: number;
-      mcP95: number;
-      mcP99: number;
-      probR4: number;
-    }
-  >();
 
   for (const row of pricingCsv.rows) {
     const state = row[ipState];
@@ -754,16 +962,6 @@ function buildStaticDatasetAggregates(): Omit<
     const pure = Number(row[ipPure]);
     const gross = Number(row[ipGross]);
     const monthly = Number(row[ipMonthly]);
-    const mcLoss = Number(row[ipMcLoss]);
-    const mcP95 = Number(row[ipMcP95]);
-    const mcP99 = Number(row[ipMcP99]);
-    const probR4 = Number(row[ipProbR4]);
-    const mlrPred =
-      stateCode === 1
-        ? Number(row[ipMlrR1])
-        : stateCode === 2
-          ? Number(row[ipMlrR2])
-          : Number(row[ipMlrR3]);
 
     // Tier
     const tCur = tierAgg.get(tier) || {
@@ -773,14 +971,12 @@ function buildStaticDatasetAggregates(): Omit<
       gross: 0,
       netClaim: 0,
       pure: 0,
-      mcLoss: 0,
     };
     tCur.count += 1;
     tCur.monthly += monthly;
     tCur.gross += gross;
     tCur.netClaim += netClaim;
     tCur.pure += pure;
-    tCur.mcLoss += mcLoss;
     tierAgg.set(tier, tCur);
 
     // Tier x State
@@ -829,22 +1025,6 @@ function buildStaticDatasetAggregates(): Omit<
     rCur.riderPure += riderPure;
     riderAgg.set(riders, rCur);
 
-    // MLR vs MC by State
-    const msCur = mcStateAgg.get(state) || {
-      count: 0,
-      mlrMonthly: 0,
-      mcExp: 0,
-      mcP95: 0,
-      mcP99: 0,
-      probR4: 0,
-    };
-    msCur.count += 1;
-    msCur.mlrMonthly += mlrPred;
-    msCur.mcExp += mcLoss;
-    msCur.mcP95 += mcP95;
-    msCur.mcP99 += mcP99;
-    msCur.probR4 += probR4;
-    mcStateAgg.set(state, msCur);
   }
 
   const tierOrder = ["Basic", "Standard", "Plus"];
@@ -857,7 +1037,6 @@ function buildStaticDatasetAggregates(): Omit<
       meanMonthlyPremium: Math.round((t.monthly / t.count) * 100) / 100,
       meanGrossPremium: Math.round((t.gross / t.count) * 100) / 100,
       meanExpectedNetClaim: Math.round((t.netClaim / t.count) * 100) / 100,
-      meanMcGrossLoss: Math.round((t.mcLoss / t.count) * 100) / 100,
       impliedMlrPct: Math.round((t.pure / t.gross) * 10000) / 100,
     };
   });
@@ -900,19 +1079,6 @@ function buildStaticDatasetAggregates(): Omit<
       meanRiderPure: Math.round((v.riderPure / v.count) * 100) / 100,
     }));
 
-  const mlrVsMcByState: MlrVsMcStateRow[] = insurableStates.map((state) => {
-    const m = mcStateAgg.get(state)!;
-    return {
-      state,
-      count: m.count,
-      meanMlrPredMonthly: Math.round((m.mlrMonthly / m.count) * 100) / 100,
-      meanMcExpectedAnnual: Math.round(m.mcExp / m.count),
-      meanMcP95Annual: Math.round(m.mcP95 / m.count),
-      meanMcP99Annual: Math.round(m.mcP99 / m.count),
-      meanProbEnterR4Pct: Math.round((m.probR4 / m.count) * 100) / 100,
-    };
-  });
-
   // MLR Stage 3 Coefficients
   const featureMeta = [
     { col: "Age", label: "Age (yrs)" },
@@ -948,7 +1114,6 @@ function buildStaticDatasetAggregates(): Omit<
       insurablePricingCount: portfolioMc.insurableStudents,
       declinedR4Count,
       biometricVerifyFlags,
-      totalGrossClaims12m: Math.round(totalGrossClaims12m),
       zeroClaimPct: Math.round((zeroClaimCount / totalCohort) * 1000) / 10,
       totalGrossPremium: portfolioMc.totalGrossPremium,
       expectedNetClaims: portfolioMc.expectedNetClaims,
@@ -995,12 +1160,10 @@ function buildStaticDatasetAggregates(): Omit<
       hospEventDistribution,
     },
     pricingAndActuarial: {
-      portfolioMc,
       tierSummary,
       tierByStateMatrix,
       cobBreakdown,
       riderBreakdown,
-      mlrVsMcByState,
       mlrCoefficients,
     },
     cohortHighlights,

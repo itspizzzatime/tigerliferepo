@@ -7,26 +7,27 @@ import NavBar from "@/components/NavBar";
 import PolicyDocumentsDialog from "@/components/PolicyDocumentsDialog";
 import ClaimModal from "@/components/ClaimModal";
 import AppointmentsModal from "@/components/AppointmentsModal";
-import ProfileSettingsDialog from "@/components/ProfileSettingsDialog";
-import CancelSubscriptionDialog from "@/components/CancelSubscriptionDialog";
-import { deleteUserData } from "@/app/actions";
-import { useToast } from "@/hooks/use-toast";
 import { useUserProfile } from "@/components/accepted/hooks/useUserProfile";
 import { usePremiumCalculation } from "@/components/accepted/hooks/usePremiumCalculation";
-import WelcomeHeader from "@/components/accepted/components/WelcomeHeader";
-import PremiumOverviewCard from "@/components/accepted/components/PremiumOverviewCard";
+import HeritagePremiumCard from "@/components/accepted/components/HeritagePremiumCard";
 import QuickActionsCard from "@/components/accepted/components/QuickActionsCard";
-import CancelSubscriptionCard from "@/components/accepted/components/CancelSubscriptionCard";
+
+function formatPHP(amount: number | null | undefined): string {
+  if (amount === null || amount === undefined || !Number.isFinite(amount)) {
+    return "Not available";
+  }
+  return new Intl.NumberFormat("en-PH", {
+    style: "currency",
+    currency: "PHP",
+  }).format(amount);
+}
 
 export default function PremiumPage() {
   const router = useRouter();
-  const { user, logout, isLoading: authLoading } = useAuth();
-  const { toast } = useToast();
+  const { user, isLoading: authLoading } = useAuth();
   const [showDocuments, setShowDocuments] = useState(false);
-  const [showProfile, setShowProfile] = useState(false);
   const [showAppointments, setShowAppointments] = useState(false);
   const [showClaim, setShowClaim] = useState(false);
-  const [showCancelDialog, setShowCancelDialog] = useState(false);
 
   useEffect(() => {
     if (!authLoading && !user) router.replace("/login");
@@ -35,45 +36,9 @@ export default function PremiumPage() {
   const {
     userProfile,
     isLoading: profileLoading,
-    refreshProfile,
   } = useUserProfile(user?.email);
-  const {
-    quote,
-    calculationError,
-    monthlyLoading,
-  } = usePremiumCalculation(userProfile);
-
-  const premiumMessage =
-    !authLoading && !profileLoading && user?.email && !userProfile
-      ? "No application was found for this account. Apply for coverage to create a premium estimate."
-      : calculationError;
-
-  const policyId =
-    typeof userProfile?.Policy_ID === "string" ? userProfile.Policy_ID : "—";
-
-  const handleConfirmDelete = async () => {
-    if (!user?.email) {
-      toast({
-        title: "Could not identify account",
-        description: "Please log in again before deleting your account.",
-        variant: "destructive",
-      });
-      return;
-    }
-
-    const result = await deleteUserData(user.email);
-    if (result.success) {
-      setShowCancelDialog(false);
-      await logout();
-    } else {
-      toast({
-        title: "Account was not deleted",
-        description: result.error,
-        variant: "destructive",
-      });
-      setShowCancelDialog(false);
-    }
-  };
+  const { quote, calculationError, monthlyLoading } =
+    usePremiumCalculation(userProfile);
 
   if (authLoading || !user) {
     return (
@@ -86,31 +51,89 @@ export default function PremiumPage() {
     );
   }
 
+  const firstName =
+    typeof userProfile?.firstName === "string"
+      ? userProfile.firstName.trim()
+      : "";
+  const estimateMessage =
+    !profileLoading && user?.email && !userProfile
+      ? "No application was found for this account. Apply for coverage to create a premium estimate."
+      : calculationError;
+
   return (
-    <div className="min-h-screen bg-[#f7f6f2]">
+    <div className="min-h-screen bg-gradient-to-b from-slate-50 to-white">
       <NavBar />
       <main className="mx-auto max-w-6xl px-4 pb-14 pt-24 sm:px-6">
-        <WelcomeHeader email={user.email} policyId={policyId} />
+        <header className="mb-8">
+          <h1 className="text-left font-serif text-3xl font-semibold tracking-tight text-foreground sm:text-4xl">
+            Hi{firstName ? `, ${firstName}` : ""}
+          </h1>
+        </header>
 
-        <PremiumOverviewCard
-          quote={quote}
-          profile={userProfile}
-          calculationError={premiumMessage}
-          monthlyLoading={authLoading || profileLoading || monthlyLoading}
-        />
+        <div className="grid items-stretch gap-6 lg:grid-cols-[minmax(0,520px)_minmax(320px,1fr)]">
+          <div className="flex justify-center">
+            <HeritagePremiumCard profile={userProfile} />
+          </div>
+
+          <section
+            aria-labelledby="monthly-premium-heading"
+            className="flex flex-col justify-between rounded-xl border border-slate-200 bg-card p-6 shadow-sm sm:p-8"
+          >
+            <div>
+              <h2
+                id="monthly-premium-heading"
+                className="text-xl font-semibold text-foreground"
+              >
+                Monthly premium
+              </h2>
+              <div className="mt-6 flex flex-wrap items-baseline gap-2">
+                <p className="text-4xl font-semibold tracking-tight text-tiger-brown sm:text-5xl">
+                  {monthlyLoading
+                    ? "Calculating…"
+                    : formatPHP(quote?.monthlyPremium)}
+                </p>
+                <span className="text-sm text-muted-foreground">/ month</span>
+              </div>
+              <p className="mt-2 text-sm text-muted-foreground">
+                {quote
+                  ? `${formatPHP(quote.grossPremium)} total over ${quote.termMonths} months`
+                  : monthlyLoading
+                    ? "Calculating your term total…"
+                    : "A term total will appear when a valid application is available."}
+              </p>
+            </div>
+
+            {estimateMessage ? (
+              <p
+                role="alert"
+                className="mt-8 border-l-2 border-red-500 pl-3 text-xs leading-5 text-red-800"
+              >
+                {estimateMessage}
+              </p>
+            ) : (
+              <dl className="mt-8 space-y-3 border-t border-border pt-4 text-sm">
+                <div className="flex justify-between gap-4">
+                  <dt className="text-muted-foreground">Plan tier</dt>
+                  <dd className="font-medium capitalize text-foreground">
+                    {userProfile?.selectedPlanTier || "—"}
+                  </dd>
+                </div>
+                <div className="flex justify-between gap-4">
+                  <dt className="text-muted-foreground">Policy term</dt>
+                  <dd className="font-medium text-foreground">
+                    {userProfile?.policyTerm || "—"}
+                  </dd>
+                </div>
+              </dl>
+            )}
+          </section>
+        </div>
 
         <QuickActionsCard
           onViewDocuments={() => setShowDocuments(true)}
-          onProfileSettings={() => setShowProfile(true)}
           onAppointments={() => setShowAppointments(true)}
           onFileClaim={() => setShowClaim(true)}
         />
-
-        <section className="mt-8 border-t border-[#d9d4c8] pt-2">
-          <CancelSubscriptionCard
-            onCancelClick={() => setShowCancelDialog(true)}
-          />
-        </section>
       </main>
 
       <PolicyDocumentsDialog
@@ -119,24 +142,11 @@ export default function PremiumPage() {
         profile={userProfile}
         quote={quote}
       />
-      <ProfileSettingsDialog
-        open={showProfile}
-        onOpenChange={setShowProfile}
-        profile={userProfile}
-        onSaved={async () => {
-          await refreshProfile();
-        }}
-      />
       <AppointmentsModal
         open={showAppointments}
         onOpenChange={setShowAppointments}
       />
       <ClaimModal open={showClaim} onOpenChange={setShowClaim} />
-      <CancelSubscriptionDialog
-        open={showCancelDialog}
-        onOpenChange={setShowCancelDialog}
-        onConfirm={handleConfirmDelete}
-      />
     </div>
   );
 }

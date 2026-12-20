@@ -10,7 +10,7 @@ export default function KpiStrip({
   return (
     <div className="dashboard-kpis" aria-label="Portfolio key figures">
       <StatTile
-        label="Cohort Applications"
+        label="Applicants"
         value={kpis.totalCohort.toLocaleString("en-PH")}
         tone="brand"
       />
@@ -27,8 +27,8 @@ export default function KpiStrip({
         tone="negative"
       />
       <StatTile
-        label="Expected Gross Claims"
-        value={formatPHP(kpis.totalGrossClaims12m)}
+        label="Expected Net Claims"
+        value={formatPHP(kpis.expectedNetClaims)}
         tone="neutral"
       />
       <StatTile

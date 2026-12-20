@@ -6,6 +6,7 @@ import type { ApplicationData } from "../ApplicationModal";
 interface CoverageInfoStepProps {
   data: ApplicationData;
   updateData: (data: Partial<ApplicationData>) => void;
+  activeField?: keyof ApplicationData;
 }
 
 interface SelectFieldProps {
@@ -16,6 +17,8 @@ interface SelectFieldProps {
   onChange: (value: string) => void;
   disabled?: boolean;
   helperText?: string;
+  screenReaderLabel?: boolean;
+  optionDescriptions?: Record<string, string>;
 }
 
 function SelectField({
@@ -26,27 +29,59 @@ function SelectField({
   onChange,
   disabled = false,
   helperText,
+  screenReaderLabel = false,
+  optionDescriptions,
 }: SelectFieldProps) {
   return (
     <div className="space-y-2">
-      <Label htmlFor={id}>{label} *</Label>
-      <select
-        id={id}
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        required
-        disabled={disabled}
-        className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-ring disabled:opacity-60 disabled:cursor-not-allowed"
-      >
-        <option value="">Select an option</option>
-        {options.map((option) => (
-          <option key={option} value={option}>
-            {option}
-          </option>
-        ))}
-      </select>
+      <Label htmlFor={id} className={screenReaderLabel ? "sr-only" : ""}>
+        {label} *
+      </Label>
+      {screenReaderLabel && optionDescriptions ? (
+        <fieldset>
+          <legend className="sr-only">{label}</legend>
+          <div className="grid grid-cols-1 gap-3">
+            {options.map((option) => (
+              <label key={option} className="cursor-pointer">
+                <input
+                  type="radio"
+                  name={id}
+                  value={option}
+                  checked={value === option}
+                  onChange={() => onChange(option)}
+                  required
+                  disabled={disabled}
+                  className="peer sr-only"
+                />
+                <span className="flex min-h-16 flex-col justify-center px-2 py-3 transition-colors peer-checked:font-semibold peer-checked:text-tiger-brown peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-ust-gold">
+                  <span className="font-medium text-foreground">{option}</span>
+                  <span className="mt-1 text-sm leading-snug text-muted-foreground">
+                    {optionDescriptions[option]}
+                  </span>
+                </span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      ) : (
+        <select
+          id={id}
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
+          required
+          disabled={disabled}
+          className="min-h-14 w-full border-0 bg-transparent px-2 py-3 text-base shadow-none focus:outline-none focus:ring-2 focus:ring-ust-gold disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          <option value="">Select an option</option>
+          {options.map((option) => (
+            <option key={option} value={option}>
+              {option}
+            </option>
+          ))}
+        </select>
+      )}
       {helperText && (
-        <p className="text-xs text-muted-foreground">{helperText}</p>
+        <p className="text-sm text-muted-foreground">{helperText}</p>
       )}
     </div>
   );
@@ -55,6 +90,7 @@ function SelectField({
 export default function CoverageInfoStep({
   data,
   updateData,
+  activeField,
 }: CoverageInfoStepProps) {
   const hasExtremeHobby =
     Boolean(data.extremeHobbyParticipation) &&
@@ -65,6 +101,8 @@ export default function CoverageInfoStep({
   const isMaternityEligible =
     data.sex === "Female" && Number.isFinite(numericAge) && numericAge >= 18;
   const maternityOptions = isMaternityEligible ? ["No", "Yes"] : ["N/A"];
+  const showField = (field: keyof ApplicationData) =>
+    activeField === undefined || activeField === field;
 
   const handleExtremeHobbyChange = (extremeHobbyParticipation: string) => {
     const nextHobbyRider =
@@ -81,28 +119,55 @@ export default function CoverageInfoStep({
 
   return (
     <section className="space-y-6">
-      <div>
-        <h3 className="text-xl font-semibold mb-2">Coverage, Activities &amp; Benefits</h3>
-        <p className="text-muted-foreground">
-          Select your academic placement, sports &amp; hobby exposures, coordination of benefits, and plan tier.
+      {activeField === undefined && <div>
+        <h2 className="text-lg font-semibold text-[#282621]">Coverage and benefits</h2>
+        <p className="mt-1 text-sm text-[#77746e]">
+          Choose your plan and tell us about your activities.
         </p>
-      </div>
+      </div>}
 
-      <div className="grid gap-4 sm:grid-cols-2">
-        <SelectField
-          id="extremeHobbyParticipation"
-          label="Extreme Hobby Participation"
-          value={data.extremeHobbyParticipation}
-          options={[
-            "None",
-            "Mountaineering / Rock Climbing",
-            "Scuba Diving / Watersports",
-            "Motorsports / BMX",
-            "Paragliding / Bungee / Parkour",
-          ]}
-          onChange={handleExtremeHobbyChange}
-        />
-        <SelectField
+      <div className={`grid gap-4 ${activeField ? "" : "sm:grid-cols-2"}`}>
+        {showField("extremeHobbyParticipation") && (
+          <div className="space-y-4">
+            <SelectField
+              id="hasExtremeHobby"
+              label="Do you take part in extreme hobbies?"
+              value={
+                data.extremeHobbyParticipation === ""
+                  ? ""
+                  : hasExtremeHobby
+                    ? "Yes"
+                    : "No"
+              }
+              options={["No", "Yes"]}
+              onChange={(value) =>
+                handleExtremeHobbyChange(value === "Yes" ? "Pending" : "None")
+              }
+              screenReaderLabel={activeField !== undefined}
+              optionDescriptions={{
+                No: "I do not take part in the listed activities.",
+                Yes: "I take part in one of these activities. I will choose it below.",
+              }}
+            />
+            {hasExtremeHobby && (
+              <SelectField
+                id="extremeHobbyParticipation"
+                label="Which activity do you take part in?"
+                value={data.extremeHobbyParticipation}
+                options={[
+                  "Mountaineering / Rock Climbing",
+                  "Scuba Diving / Watersports",
+                  "Motorsports / BMX",
+                  "Paragliding / Bungee / Parkour",
+                ]}
+                onChange={handleExtremeHobbyChange}
+                screenReaderLabel
+                helperText="Choose the activity that best describes your participation."
+              />
+            )}
+          </div>
+        )}
+        {showField("hazardousHobbyRiderRequested") && <SelectField
           id="hazardousHobbyRiderRequested"
           label="Hazardous Hobby Rider Requested"
           value={
@@ -120,8 +185,13 @@ export default function CoverageInfoStep({
               ? "Optional ₱450/yr rider for extreme hobby injuries."
               : "Not applicable when no extreme hobby is selected."
           }
-        />
-        <SelectField
+          screenReaderLabel={activeField !== undefined}
+          optionDescriptions={{
+            No: "I do not want to add the optional rider.",
+            Yes: "Add the rider for eligible injuries related to my selected hobby.",
+          }}
+        />}
+        {showField("academicPlacementType") && <SelectField
           id="academicPlacementType"
           label="Academic Placement Type"
           value={data.academicPlacementType}
@@ -133,8 +203,10 @@ export default function CoverageInfoStep({
             "Field Work / Site OJT",
           ]}
           onChange={(academicPlacementType) => updateData({ academicPlacementType })}
-        />
-        <SelectField
+          screenReaderLabel={activeField !== undefined}
+          helperText="Choose the setting where you complete most of your academic or practical work."
+        />}
+        {showField("varsityOrContactSport") && <SelectField
           id="varsityOrContactSport"
           label="Varsity or Contact Sport"
           value={data.varsityOrContactSport}
@@ -145,8 +217,15 @@ export default function CoverageInfoStep({
             "High-Contact Sport",
           ]}
           onChange={(varsityOrContactSport) => updateData({ varsityOrContactSport })}
-        />
-        <SelectField
+          screenReaderLabel={activeField !== undefined}
+          optionDescriptions={{
+            "None / Recreational": "Casual activity without organized competition or contact.",
+            "Low-Impact Sport": "Activities with limited physical contact and lower injury exposure.",
+            "Moderate-Impact Sport": "Regular competitive activity with some contact or impact.",
+            "High-Contact Sport": "Sports involving frequent or forceful physical contact.",
+          }}
+        />}
+        {showField("philHealthKonsultaActive") && <SelectField
           id="philHealthKonsultaActive"
           label="Active PhilHealth Konsulta"
           value={data.philHealthKonsultaActive}
@@ -157,8 +236,13 @@ export default function CoverageInfoStep({
             })
           }
           helperText="Provides a 12% Coordination of Benefits discount."
-        />
-        <SelectField
+          screenReaderLabel={activeField !== undefined}
+          optionDescriptions={{
+            Yes: "I have an active PhilHealth Konsulta registration.",
+            No: "I do not currently have active PhilHealth Konsulta coverage.",
+          }}
+        />}
+        {showField("parentHmoDependent") && <SelectField
           id="parentHmoDependent"
           label="Parent HMO Dependent"
           value={data.parentHmoDependent}
@@ -169,23 +253,39 @@ export default function CoverageInfoStep({
             })
           }
           helperText="Provides a 25% Coordination of Benefits discount (35% cap if paired with PhilHealth)."
-        />
-        <SelectField
+          screenReaderLabel={activeField !== undefined}
+          optionDescriptions={{
+            Yes: "I am covered as a dependent on a parent's HMO plan.",
+            No: "I am not covered as a dependent on a parent's HMO plan.",
+          }}
+        />}
+        {showField("selectedPlanTier") && <SelectField
           id="selectedPlanTier"
           label="Selected Plan Tier"
           value={data.selectedPlanTier}
           options={["Basic", "Standard", "Plus"]}
           onChange={(selectedPlanTier) => updateData({ selectedPlanTier })}
           helperText="Actuarial Value: Basic 70%, Standard 80%, Plus 85%."
-        />
-        <SelectField
+          screenReaderLabel={activeField !== undefined}
+          optionDescriptions={{
+            Basic: "Essential coverage with a 70% actuarial value.",
+            Standard: "Balanced coverage with an 80% actuarial value.",
+            Plus: "Enhanced coverage with an 85% actuarial value.",
+          }}
+        />}
+        {showField("policyTerm") && <SelectField
           id="policyTerm"
           label="Policy Term"
           value={data.policyTerm}
           options={["1 Semester", "Annual"]}
           onChange={(policyTerm) => updateData({ policyTerm })}
-        />
-        <SelectField
+          screenReaderLabel={activeField !== undefined}
+          optionDescriptions={{
+            "1 Semester": "Coverage for one semester (6 months).",
+            Annual: "Coverage for a full year (12 months).",
+          }}
+        />}
+        {showField("maternityRiderRequested") && <SelectField
           id="maternityRiderRequested"
           label="Maternity Rider Requested"
           value={isMaternityEligible ? data.maternityRiderRequested : "N/A"}
@@ -199,7 +299,12 @@ export default function CoverageInfoStep({
               ? "Optional ₱450/yr maternity rider."
               : "Available for female applicants aged 18 and above."
           }
-        />
+          screenReaderLabel={activeField !== undefined}
+          optionDescriptions={{
+            No: "I do not want to add the optional maternity rider.",
+            Yes: "Add maternity coverage to my eligible plan.",
+          }}
+        />}
       </div>
 
     </section>

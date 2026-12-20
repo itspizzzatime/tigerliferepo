@@ -48,7 +48,7 @@ export default function SidebarSummaryPanel({
         title={
           recentSubmissions.length > 0
             ? "Recent submissions"
-            : "Cohort records"
+            : "Cohort MLR expected claims"
         }
       >
         {recentSubmissions.length > 0 ? (
@@ -96,8 +96,9 @@ export default function SidebarSummaryPanel({
                 <span
                   className="text-[11px] font-semibold shrink-0"
                   style={{ color: BRAND.brown }}
+                  title="MLR-projected gross claim over 12 months"
                 >
-                  {formatPHP(rec.annualGrossClaim, false)}
+                  {formatPHP(rec.expectedAnnualGrossClaim, false)}
                 </span>
               </div>
             ))}

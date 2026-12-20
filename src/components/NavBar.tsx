@@ -11,13 +11,21 @@ import {
   User,
   Home,
   Calculator,
+  X,
 } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { cn } from "@/lib/utils";
-import paw from "@/app/pawww.png";
 import fav from "@/app/favicon.ico";
 
-export default function NavBar() {
+interface NavBarProps {
+  applicationMode?: boolean;
+  onApplicationHomeClick?: () => void;
+}
+
+export default function NavBar({
+  applicationMode = false,
+  onApplicationHomeClick,
+}: NavBarProps) {
   const { user, logout, isLoading } = useAuth();
   const pathname = usePathname();
   const router = useRouter();
@@ -28,83 +36,75 @@ export default function NavBar() {
 
   return (
     <header
-      className={`fixed top-0 left-0 right-0 z-50 border-b ${
-        isDashboardPage
-          ? "dashboard-nav h-14 bg-[#f7f6f2]"
-          : "backdrop-blur-lg bg-background/80"
+      className={`z-50 border-b bg-background/80 backdrop-blur-lg ${
+        applicationMode ? "relative w-full" : "fixed inset-x-0 top-0"
       }`}
     >
       <nav
         aria-label="Main navigation"
-        className={`flex items-center justify-between ${
-          isDashboardPage
-            ? "h-full w-full px-3 py-0"
-            : "max-w-7xl mx-auto px-4 sm:px-6 py-3"
-        }`}
+        className="mx-auto flex h-16 w-full max-w-7xl items-center justify-between px-4 sm:px-6"
       >
         <Link
           href="/"
-          className={`flex items-center gap-2 no-underline group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ust-gold ${
-            isDashboardPage ? "" : "rounded-md"
-          }`}
+          onClick={applicationMode ? onApplicationHomeClick : undefined}
+          className="group flex items-center gap-2 rounded-md no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ust-gold"
         >
           <Image
             src={fav}
             alt="TigerCare"
-            className={`w-auto object-contain ${
-              isDashboardPage
-                ? "h-6"
-                : "h-8 sm:h-10 transition-transform group-hover:scale-105"
-            }`}
+            className="h-8 w-auto object-contain transition-transform group-hover:scale-105 sm:h-10"
             priority
           />
           <span
-            className={`font-extrabold tracking-tight ${
-              isDashboardPage ? "text-lg" : "text-2xl sm:text-3xl"
-            }`}
+            className="text-2xl font-extrabold tracking-tight sm:text-3xl"
           >
             <span className="text-ust-gold">Tiger</span>
             <span className="text-tiger-brown">Care</span>
           </span>
-          <Image
-            src={paw}
-            alt=""
-            aria-hidden="true"
-            className={`w-auto object-contain opacity-80 ${
-              isDashboardPage
-                ? "h-6"
-                : "h-8 sm:h-10 transition-transform group-hover:rotate-12"
-            }`}
-          />
         </Link>
 
-        {isLoading ? (
-          <div className={`flex items-center ${isDashboardPage ? "gap-1" : "gap-2"}`}>
+        {applicationMode ? (
+          <Button
+            type="button"
+            variant="ghost"
+            aria-label="Close application and return to home"
+            onClick={() => {
+              onApplicationHomeClick?.();
+              if (pathname !== "/") router.push("/");
+            }}
+            className="h-9 w-9 p-0 text-tiger-brown hover:bg-transparent hover:text-ust-gold"
+          >
+            <X className="h-5 w-5" strokeWidth={2.5} />
+          </Button>
+        ) : isLoading ? (
+          <div className="flex items-center gap-2">
             <div className="h-9 w-24 rounded-md bg-muted animate-pulse" />
             <div className="h-9 w-20 rounded-md bg-muted animate-pulse" />
           </div>
         ) : (
-          <div className={`flex items-center ${isDashboardPage ? "gap-1" : "gap-2"}`}>
-            <Button
-              variant="ghost"
-              size="sm"
-              aria-label="Open test premium calculator"
-              aria-current={isTestPage ? "page" : undefined}
-              className={cn(isTestPage && "bg-muted font-medium")}
-              onClick={() => router.push("/test")}
-            >
-              <Calculator className="h-4 w-4 sm:mr-2" />
-              <span className="hidden sm:inline">Test Calculator</span>
-            </Button>
+          <div className="flex items-center gap-2">
+            {!applicationMode && (
+              <Button
+                variant="ghost"
+                size="sm"
+                aria-label="Open pricing explanation"
+                aria-current={isTestPage ? "page" : undefined}
+                className={cn(isTestPage && "bg-muted font-medium")}
+                onClick={() => router.push("/test")}
+              >
+                <Calculator className="h-4 w-4 sm:mr-2" />
+                <span className="hidden sm:inline">Pricing Explanation</span>
+              </Button>
+            )}
 
-            {isPremiumPage && (
+            {!applicationMode && isPremiumPage && (
               <Button variant="ghost" size="sm" onClick={() => router.push("/")}>
                 <Home className="h-4 w-4 sm:mr-2" />
                 <span className="hidden sm:inline">Home</span>
               </Button>
             )}
 
-            {!isPremiumPage && (
+            {!applicationMode && !isPremiumPage && (
               <Button
                 variant="ghost"
                 size="sm"
@@ -127,7 +127,7 @@ export default function NavBar() {
 
             {user ? (
               <>
-                {!isPremiumPage && (
+                {!applicationMode && !isPremiumPage && (
                   <span className="text-sm text-gray-700 hidden md:inline max-w-[160px] truncate">
                     Welcome,{" "}
                     <span className="font-medium text-tiger-brown">
@@ -136,7 +136,7 @@ export default function NavBar() {
                   </span>
                 )}
 
-                {!isPremiumPage && (
+                {!applicationMode && !isPremiumPage && (
                   <Button
                     variant="ghost"
                     size="sm"
@@ -159,7 +159,7 @@ export default function NavBar() {
                 </Button>
               </>
             ) : (
-              !isPremiumPage && (
+              !applicationMode && !isPremiumPage && (
                 <Button size="sm" onClick={() => router.push("/login")}>
                   <LogIn className="h-4 w-4 sm:mr-2" />
                   Login
