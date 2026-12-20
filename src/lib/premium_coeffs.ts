@@ -51,6 +51,13 @@ type MlrCoefficients = {
   tobacco: number;
 };
 
+type MarkovTransitionMatrix = readonly [
+  readonly [number, number, number, number],
+  readonly [number, number, number, number],
+  readonly [number, number, number, number],
+  readonly [number, number, number, number],
+];
+
 export interface PricingBreakdown {
   bmi: number;
   underwritingScore: number;
@@ -67,6 +74,14 @@ export interface PricingBreakdown {
     month: number;
     stateProbabilities: [number, number, number, number];
     expectedClaimCost: number;
+  }[];
+  markovTransitionMatrix: MarkovTransitionMatrix;
+  monteCarloSimulations: number;
+  monteCarloMonthlyProjection: {
+    month: number;
+    meanClaimCost: number;
+    p95ClaimCost: number;
+    p99ClaimCost: number;
   }[];
   expectedGrossClaimCost: number;
   expectedNetClaimCost: number;
@@ -127,7 +142,8 @@ const MONTHLY_STATE_TRANSITIONS = [
   [0.015, 0.968, 0.0155, 0.0015],
   [0.002, 0.022, 0.964, 0.012],
   [0, 0, 0, 1],
-] as const;
+] as const satisfies MarkovTransitionMatrix;
+const MONTE_CARLO_SIMULATIONS = 10_000;
 const MLR_SCORE_BOUNDS = {
   1: [0, 2.99],
   2: [3, 5.99],
@@ -293,6 +309,53 @@ function projectTermClaims(
   return { expectedLoss, monthlyProjection };
 }
 
+function simulateMonthlyClaims(
+  costs: [number, number, number, number],
+  initialState: 1 | 2 | 3 | 4,
+  termMonths: number,
+): PricingBreakdown["monteCarloMonthlyProjection"] {
+  const monthlySamples = Array.from({ length: termMonths }, () => [] as number[]);
+  let seed = 0x5eed1234;
+  // A fixed seed keeps the illustrative simulation stable between recalculations.
+  const random = () => {
+    seed = (Math.imul(1664525, seed) + 1013904223) >>> 0;
+    return seed / 0x1_0000_0000;
+  };
+
+  for (let simulation = 0; simulation < MONTE_CARLO_SIMULATIONS; simulation += 1) {
+    let state = initialState - 1;
+    for (let month = 0; month < termMonths; month += 1) {
+      monthlySamples[month].push(costs[state]);
+      if (month === termMonths - 1) continue;
+
+      const draw = random();
+      let cumulativeProbability = 0;
+      const transitions = MONTHLY_STATE_TRANSITIONS[state];
+      for (let nextState = 0; nextState < transitions.length; nextState += 1) {
+        cumulativeProbability += transitions[nextState];
+        if (draw < cumulativeProbability) {
+          state = nextState;
+          break;
+        }
+      }
+    }
+  }
+
+  return monthlySamples.map((samples, index) => {
+    const sortedSamples = [...samples].sort((a, b) => a - b);
+    const percentile = (quantile: number) =>
+      sortedSamples[Math.min(sortedSamples.length - 1, Math.ceil(quantile * sortedSamples.length) - 1)];
+    const meanClaimCost =
+      samples.reduce((total, cost) => total + cost, 0) / samples.length;
+    return {
+      month: index + 1,
+      meanClaimCost,
+      p95ClaimCost: percentile(0.95),
+      p99ClaimCost: percentile(0.99),
+    };
+  });
+}
+
 export function calculatePricing(input: PricingInput): PricingQuote {
   const underwriting = evaluateUnderwriting(input);
   if (underwriting.stateCode === 4) {
@@ -315,6 +378,11 @@ export function calculatePricing(input: PricingInput): PricingQuote {
     bmi,
   );
   const claimProjection = projectTermClaims(
+    mlrPredictions.costs,
+    stateCode,
+    termMonths,
+  );
+  const monteCarloMonthlyProjection = simulateMonthlyClaims(
     mlrPredictions.costs,
     stateCode,
     termMonths,
@@ -377,6 +445,9 @@ export function calculatePricing(input: PricingInput): PricingQuote {
       mlrScoreBoundsByState: MLR_SCORE_BOUNDS,
       rawMlrPredictionByState: mlrPredictions.rawPredictions,
       monthlyClaimProjection: claimProjection.monthlyProjection,
+      markovTransitionMatrix: MONTHLY_STATE_TRANSITIONS,
+      monteCarloSimulations: MONTE_CARLO_SIMULATIONS,
+      monteCarloMonthlyProjection,
       expectedGrossClaimCost,
       expectedNetClaimCost,
       grossPremium,

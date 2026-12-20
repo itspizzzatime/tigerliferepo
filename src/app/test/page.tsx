@@ -55,6 +55,8 @@ const initialApplication: ApplicationData = {
   maternityRiderRequested: "No",
 };
 
+const RISK_STATE_LABELS = ["R1", "R2", "R3", "R4"] as const;
+
 function SelectField({
   id,
   label,
@@ -112,14 +114,30 @@ function InlineLatex({ math }: { math: string }) {
   return <span dangerouslySetInnerHTML={{ __html: html }} />;
 }
 
+function LatexFormula({ formula }: { formula: string }) {
+  const html = katex.renderToString(formula, {
+    displayMode: true,
+    throwOnError: false,
+  });
+
+  return (
+    <div
+      className="overflow-x-auto rounded-md bg-muted/50 px-3 py-2 text-xs"
+      dangerouslySetInnerHTML={{ __html: html }}
+    />
+  );
+}
+
 function CalculationStep({
   number,
   title,
-  result,
+  formula,
+  variables,
 }: {
   number: number;
   title: string;
-  result: ReactNode;
+  formula: string;
+  variables: ReactNode;
 }) {
   return (
     <Card className="border-slate-200 shadow-sm">
@@ -129,7 +147,10 @@ function CalculationStep({
         </span>
         <CardTitle className="text-sm">{title}</CardTitle>
       </CardHeader>
-      <CardContent className="pt-0 text-sm text-muted-foreground">{result}</CardContent>
+      <CardContent className="space-y-2 pt-0">
+        <LatexFormula formula={formula} />
+        <p className="text-xs leading-relaxed text-muted-foreground">{variables}</p>
+      </CardContent>
     </Card>
   );
 }
@@ -174,6 +195,7 @@ export default function TestPremiumCalculatorPage() {
   const isMaternityEligible =
     application.sex === "Female" && Number.isFinite(numericAge) && numericAge >= 18;
   const breakdown = quote?.breakdown;
+  const heightM = Number(calculatedApplication.heightCm) / 100;
   const femaleIndicator = calculatedApplication.sex === "Female" ? 1 : 0;
   const maintenanceMedicationIndicator =
     calculatedApplication.maintenanceMedication === "Yes" ? 1 : 0;
@@ -529,8 +551,8 @@ export default function TestPremiumCalculatorPage() {
                     </div>
                   </div>
                   <p className="text-xs text-muted-foreground">
-                    Expected claims are deterministic model estimates, not a
-                    Monte Carlo tail-risk estimate.
+                    Monte Carlo results simulate risk-state transitions only,
+                    not claim frequency or severity.
                   </p>
                   <Button
                     type="button"
@@ -540,7 +562,7 @@ export default function TestPremiumCalculatorPage() {
                     onClick={() => setShowCalculation(true)}
                   >
                     <Calculator className="mr-2 h-4 w-4" />
-                    View calculation steps
+                    View pricing explanation
                   </Button>
                   {!quoteIsCurrent && (
                     <p className="text-xs text-muted-foreground">
@@ -570,37 +592,129 @@ export default function TestPremiumCalculatorPage() {
               </DialogHeader>
 
               <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[minmax(0,1.35fr)_minmax(320px,0.65fr)]">
-                <section aria-label="Calculation solution" className="min-h-0 overflow-y-auto px-4 py-5 sm:px-6">
+                <section aria-label="Pricing explanation" className="min-h-0 overflow-y-auto px-4 py-5 sm:px-6">
                   <div className="mx-auto max-w-4xl space-y-3">
                     <CalculationStep
                       number={1}
                       title="Risk classification"
-                      result={
-                        <p>
-                          Score {formatEquationNumber(breakdown.underwritingScore)} ·{" "}
-                          {quote.stateLabel}
-                        </p>
+                      formula={`\\begin{aligned}\\mathrm{BMI}&=\\frac{W_{\\mathrm{kg}}}{H_{\\mathrm{m}}^2}=\\frac{${calculatedApplication.weightKg}}{(${formatEquationNumber(heightM)})^2}=${formatEquationNumber(breakdown.bmi)}\\\\S_{\\mathrm{med}}&=\\min\\!\\left(16,\\operatorname{round}_4(S_{\\max}+\\sum w_iS_i)\\right)=\\min\\!\\left(16,\\operatorname{round}_4(${formatEquationNumber(breakdown.underwritingScoreDetails.dominantScore)}+${formatEquationNumber(breakdown.underwritingScoreDetails.secondarySum)} )\\right)=${formatEquationNumber(breakdown.underwritingScore)}\\\\&\\Rightarrow R_{${breakdown.stateCode}}\\;(${quote.stateLabel})\\end{aligned}`}
+                      variables={
+                        <>
+                          <InlineLatex math="W_{\mathrm{kg}}" />: weight;{" "}
+                          <InlineLatex math="H_{\mathrm{m}}" />: height;{" "}
+                          <InlineLatex math="S_i" />: risk scores;{" "}
+                          <InlineLatex math="w_i" />: score weights.
+                        </>
                       }
                     />
                     <CalculationStep
                       number={2}
-                      title="Expected claims"
-                      result={
-                        <p>
-                          {formatPHP(quote.expectedGrossClaimCost)} gross ·{" "}
-                          {formatPHP(quote.expectedNetClaimCost)} net over{" "}
-                          {quote.termMonths} months.
-                        </p>
+                      title="Monthly claim estimates"
+                      formula={`\\begin{aligned}\\widehat C_s^{\\mathrm{raw}}&=\\boldsymbol\\beta_s\\cdot(1,a,I_f,\\mathrm{BMI},\\bar S_s,O,H,M,T_{\\mathrm{tob}})^{\\mathsf T},\\quad C_s=\\max(1,\\widehat C_s^{\\mathrm{raw}})\\\\(a,I_f,\\mathrm{BMI},O,H,M,T_{\\mathrm{tob}})&=(${calculatedApplication.age},${femaleIndicator},${formatEquationNumber(breakdown.bmi)},${calculatedApplication.prior1YrOutpatientConsults},${calculatedApplication.prior2YrHospitalizations},${maintenanceMedicationIndicator},${tobaccoCode})\\\\(\\widehat C_{R1}^{\\mathrm{raw}},\\widehat C_{R2}^{\\mathrm{raw}},\\widehat C_{R3}^{\\mathrm{raw}})&=(${breakdown.rawMlrPredictionByState.slice(0, 3).map((value) => formatEquationNumber(value, 2)).join(",\\;")})\\\\(C_{R1},C_{R2},C_{R3})&=(${breakdown.monthlyClaimCostByState.slice(0, 3).map((value) => formatEquationNumber(value, 2)).join(",\\;")})\\;\\mathrm{PHP/month}\\end{aligned}`}
+                      variables={
+                        <>
+                          <InlineLatex math="\boldsymbol{\beta}_s" />: state model;{" "}
+                          <InlineLatex math="a" />: age; <InlineLatex math="I_f" />: female flag;{" "}
+                          <InlineLatex math="\mathrm{BMI}" />: body mass index;{" "}
+                          <InlineLatex math="\bar S_s" />: clipped risk score;{" "}
+                          <InlineLatex math="O/H" />: prior visits/admissions; <InlineLatex math="M" />: maintenance medication;{" "}
+                          <InlineLatex math="T_{\mathrm{tob}}" />: tobacco code; <InlineLatex math="C_s" />: monthly cost.
+                        </>
                       }
                     />
                     <CalculationStep
                       number={3}
-                      title="Monthly premium"
-                      result={
-                        <p>
-                          {formatPHP(quote.monthlyPremium)} per month ·{" "}
-                          {formatPHP(quote.grossPremium)} total.
-                        </p>
+                      title="Gross claims over the policy term"
+                      formula={`\\begin{aligned}\\mathbf p_1&=\\mathbf e_{R_{${breakdown.stateCode}}},\\quad\\mathbf p_{m+1}=\\mathbf p_mP\\\\E_m&=\\sum_s p_{s,m}C_s\\\\E[C_{\\mathrm{gross}}]&=\\sum_{m=1}^{${quote.termMonths}}E_m=${formatEquationNumber(breakdown.expectedGrossClaimCost, 2)}\\approx${formatPHP(quote.expectedGrossClaimCost)}\\end{aligned}`}
+                      variables={
+                        <>
+                          <InlineLatex math="P" />: monthly state transitions;{" "}
+                          <InlineLatex math="p_{s,m}" />: probability of state <InlineLatex math="s" /> in month <InlineLatex math="m" />;{" "}
+                          <InlineLatex math="C_s" />: monthly state cost.
+                        </>
+                      }
+                    />
+                    <section className="rounded-lg border bg-white p-3">
+                      <h3 className="font-semibold">Monte Carlo monthly claims</h3>
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        {breakdown.monteCarloSimulations.toLocaleString("en-PH")} state-transition paths · gross PHP/month.
+                      </p>
+                      <div className="mt-2 overflow-x-auto">
+                        <table className="w-full min-w-[440px] text-right text-xs">
+                          <thead className="bg-muted/60">
+                            <tr>
+                              <th className="px-2 py-2 text-left">Month</th>
+                              <th className="px-2 py-2">Mean</th>
+                              <th className="px-2 py-2">P95</th>
+                              <th className="px-2 py-2">P99</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {breakdown.monteCarloMonthlyProjection.map((month) => (
+                              <tr key={month.month} className="border-t">
+                                <th className="px-2 py-2 text-left font-medium">{month.month}</th>
+                                <td className="px-2 py-2">{formatPHP(month.meanClaimCost)}</td>
+                                <td className="px-2 py-2">{formatPHP(month.p95ClaimCost)}</td>
+                                <td className="px-2 py-2">{formatPHP(month.p99ClaimCost)}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </section>
+                    <section className="rounded-lg border bg-white p-3">
+                      <h3 className="font-semibold">Markov transition matrix</h3>
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        Rows are current states; columns are next-month states.
+                      </p>
+                      <div className="mt-2 overflow-x-auto">
+                        <table className="w-full min-w-[360px] text-right text-xs">
+                          <thead className="bg-muted/60">
+                            <tr>
+                              <th className="px-2 py-2 text-left">From / To</th>
+                              {RISK_STATE_LABELS.map((state) => (
+                                <th key={state} className="px-2 py-2">{state}</th>
+                              ))}
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {breakdown.markovTransitionMatrix.map((row, index) => (
+                              <tr key={RISK_STATE_LABELS[index]} className="border-t">
+                                <th className="px-2 py-2 text-left font-medium">
+                                  {RISK_STATE_LABELS[index]}
+                                </th>
+                                {row.map((probability, nextState) => (
+                                  <td key={RISK_STATE_LABELS[nextState]} className="px-2 py-2">
+                                    {probability.toFixed(4)}
+                                  </td>
+                                ))}
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </section>
+                    <CalculationStep
+                      number={4}
+                      title="Net covered claims"
+                      formula={`\\begin{aligned}E[C_{\\mathrm{net}}]&=E[C_{\\mathrm{gross}}]\\times f_{\\mathrm{trend}}\\times AV\\times(1-d_{\\mathrm{COB}})\\\\&=${formatEquationNumber(breakdown.expectedGrossClaimCost, 2)}\\times${formatEquationNumber(breakdown.trendFactor)}\\times${formatEquationNumber(breakdown.planActuarialValue)}\\times(1-${formatEquationNumber(breakdown.cobDiscount)})\\\\&=${formatEquationNumber(breakdown.expectedNetClaimCost, 2)}\\approx${formatPHP(quote.expectedNetClaimCost)}\\end{aligned}`}
+                      variables={
+                        <>
+                          <InlineLatex math="f_{\mathrm{trend}}" />: trend; <InlineLatex math="AV" />: plan value;{" "}
+                          <InlineLatex math="d_{\mathrm{COB}}" />: coordination discount.
+                        </>
+                      }
+                    />
+                    <CalculationStep
+                      number={5}
+                      title="Premium"
+                      formula={`\\begin{aligned}t&=\\frac{${quote.termMonths}}{12}=${formatEquationNumber(breakdown.termFraction)},\\quad P_{\\mathrm{rider}}=${formatEquationNumber(breakdown.annualRiderCost, 0)}\\times${breakdown.activeRiders}\\times${formatEquationNumber(breakdown.termFraction)}=${formatEquationNumber(breakdown.riderPurePremium, 2)}\\\\P_{\\mathrm{pure}}&=${formatEquationNumber(breakdown.expectedNetClaimCost, 2)}+${formatEquationNumber(breakdown.riderPurePremium, 2)}=${formatEquationNumber(breakdown.purePremium, 2)}\\\\P_{\\mathrm{gross}}&=\\frac{P_{\\mathrm{pure}}(1+r)+A_{\\mathrm{annual}}t}{1-v-p}\\\\&=\\frac{${formatEquationNumber(breakdown.purePremium, 2)}(1+${formatEquationNumber(breakdown.riskMargin)})+${formatEquationNumber(breakdown.fixedAdminAnnual, 0)}\\times${formatEquationNumber(breakdown.termFraction)}}{1-${formatEquationNumber(breakdown.variableExpenseRatio)}-${formatEquationNumber(breakdown.profitMarginRatio)}}=${formatEquationNumber(breakdown.grossPremium, 2)}\\\\P_{\\mathrm{monthly}}&=\\operatorname{round}\\!\\left(\\frac{${formatEquationNumber(quote.grossPremium, 2)}}{${quote.termMonths}},2\\right)=${formatEquationNumber(quote.monthlyPremium, 2)}\\;\\mathrm{PHP/month}\\end{aligned}`}
+                      variables={
+                        <>
+                          <InlineLatex math="t" />: term in years; <InlineLatex math="r" />: risk margin;{" "}
+                          <InlineLatex math="A_{\mathrm{annual}}" />: admin load;{" "}
+                          <InlineLatex math="v" />: expenses; <InlineLatex math="p" />: profit load.
+                        </>
                       }
                     />
                   </div>
@@ -656,7 +770,6 @@ export default function TestPremiumCalculatorPage() {
                     </section>
                     <section className="rounded-lg border bg-white p-4">
                       <h3 className="font-semibold">Risk inputs</h3>
-                      <p className="mt-1 text-xs text-muted-foreground">Variable · value</p>
                       <dl className="mt-2 divide-y text-sm">
                         {(
                           [
@@ -919,7 +1032,7 @@ export default function TestPremiumCalculatorPage() {
                       </dl>
                     </section>
                     <p className="text-xs text-muted-foreground">
-                      Expected claims are deterministic model estimates, not a Monte Carlo tail-risk estimate.
+                      Monte Carlo results simulate risk-state transitions only, not claim frequency or severity.
                     </p>
                   </div>
                 </aside>
