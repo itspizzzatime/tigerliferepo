@@ -625,7 +625,7 @@ export default function TestPremiumCalculatorPage() {
                     <CalculationStep
                       number={3}
                       title="Gross claims over the policy term"
-                      formula={`\\begin{aligned}\\mathbf p_1&=\\mathbf e_{R_{${breakdown.stateCode}}},\\quad\\mathbf p_{m+1}=\\mathbf p_mP\\\\E_m&=\\sum_s p_{s,m}C_s\\\\E[C_{\\mathrm{gross}}]&=\\sum_{m=1}^{${quote.termMonths}}E_m=${formatEquationNumber(breakdown.expectedGrossClaimCost, 2)}\\approx${formatPHP(quote.expectedGrossClaimCost)}\\end{aligned}`}
+                      formula={`\\begin{aligned}\\mathbf p_1&=\\mathbf e_{R_{${breakdown.stateCode}}},\\quad\\mathbf p_{m+1}=\\mathbf p_mP\\\\E_m&=\\sum_s p_{s,m}C_s\\\\E[C_{\\mathrm{gross}}]&=\\sum_{m=1}^{${quote.termMonths}}E_m=${formatEquationNumber(breakdown.expectedGrossClaimCost, 2)}\\approx\\mathrm{PHP}\\,${formatEquationNumber(quote.expectedGrossClaimCost, 2)}\\end{aligned}`}
                       variables={
                         <>
                           <InlineLatex math="P" />: monthly state transitions;{" "}
@@ -697,7 +697,7 @@ export default function TestPremiumCalculatorPage() {
                     <CalculationStep
                       number={4}
                       title="Net covered claims"
-                      formula={`\\begin{aligned}E[C_{\\mathrm{net}}]&=E[C_{\\mathrm{gross}}]\\times f_{\\mathrm{trend}}\\times AV\\times(1-d_{\\mathrm{COB}})\\\\&=${formatEquationNumber(breakdown.expectedGrossClaimCost, 2)}\\times${formatEquationNumber(breakdown.trendFactor)}\\times${formatEquationNumber(breakdown.planActuarialValue)}\\times(1-${formatEquationNumber(breakdown.cobDiscount)})\\\\&=${formatEquationNumber(breakdown.expectedNetClaimCost, 2)}\\approx${formatPHP(quote.expectedNetClaimCost)}\\end{aligned}`}
+                      formula={`\\begin{aligned}E[C_{\\mathrm{net}}]&=E[C_{\\mathrm{gross}}]\\times f_{\\mathrm{trend}}\\times AV\\times(1-d_{\\mathrm{COB}})\\\\&=${formatEquationNumber(breakdown.expectedGrossClaimCost, 2)}\\times${formatEquationNumber(breakdown.trendFactor)}\\times${formatEquationNumber(breakdown.planActuarialValue)}\\times(1-${formatEquationNumber(breakdown.cobDiscount)})\\\\&=${formatEquationNumber(breakdown.expectedNetClaimCost, 2)}\\approx\\mathrm{PHP}\\,${formatEquationNumber(quote.expectedNetClaimCost, 2)}\\end{aligned}`}
                       variables={
                         <>
                           <InlineLatex math="f_{\mathrm{trend}}" />: trend; <InlineLatex math="AV" />: plan value;{" "}
