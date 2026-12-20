@@ -15,16 +15,16 @@ export default function CancelSubscriptionCard({
   onCancelClick,
 }: CancelSubscriptionCardProps) {
   return (
-    <Card className="mt-8 border-destructive/20">
+    <Card className="mt-8 border-[#e2ded5] shadow-none">
       <CardHeader>
-        <CardTitle className="text-destructive">Cancel Subscription</CardTitle>
+        <CardTitle className="text-base">Delete account</CardTitle>
         <CardDescription>
-          Permanently delete your account and all associated data.
+          Permanently remove this local account and its saved application, claim, and appointment records.
         </CardDescription>
       </CardHeader>
       <CardContent>
-        <Button variant="destructive" onClick={onCancelClick}>
-          Cancel My Subscription
+        <Button variant="outline" className="text-destructive hover:text-destructive" onClick={onCancelClick}>
+          Delete account data
         </Button>
       </CardContent>
     </Card>

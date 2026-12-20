@@ -65,7 +65,14 @@ export default function SignupPage() {
                 <div className="relative">
                     <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
                     <FormControl>
-                    <Input placeholder="name@example.com" {...field} className="pl-10" />
+                    <Input
+                      type="email"
+                      autoComplete="email"
+                      autoCapitalize="none"
+                      placeholder="name@example.com"
+                      {...field}
+                      className="pl-10"
+                    />
                     </FormControl>
                 </div>
                 <FormMessage />
@@ -81,15 +88,25 @@ export default function SignupPage() {
                 <div className="relative">
                     <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
                     <FormControl>
-                    <Input type="password" {...field} className="pl-10" />
+                    <Input
+                      type="password"
+                      autoComplete="new-password"
+                      maxLength={256}
+                      {...field}
+                      className="pl-10"
+                    />
                     </FormControl>
                 </div>
                 <FormMessage />
               </FormItem>
             )}
           />
-          <Button type="submit" className="w-full">
-            Create account
+          <Button
+            type="submit"
+            className="w-full"
+            disabled={form.formState.isSubmitting}
+          >
+            {form.formState.isSubmitting ? "Creating account..." : "Create account"}
           </Button>
           <div className="mt-4 text-center text-sm">
             Already have an account?{" "}

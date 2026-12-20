@@ -140,9 +140,6 @@ function CalculationStep({
         <CardTitle className="pt-1 text-base">{title}</CardTitle>
       </CardHeader>
       <CardContent className="space-y-3">
-        <p className="text-xs font-semibold uppercase tracking-wide text-primary">
-          Equation and worked substitution
-        </p>
         <LatexFormula formula={formula} />
         <p className="text-sm leading-relaxed text-muted-foreground">
           <strong className="text-foreground">Variables:</strong> {description}
@@ -582,30 +579,18 @@ export default function TestPremiumCalculatorPage() {
           {quote && breakdown && (
             <>
               <DialogHeader className="shrink-0 border-b px-6 py-5 pr-14 text-left">
-                <DialogTitle className="text-xl">Premium calculation — full solution</DialogTitle>
-                <DialogDescription>
-                  Each step starts with its equation, followed by defined variables and the substituted values from this quote.
-                </DialogDescription>
+      
               </DialogHeader>
 
               <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[minmax(0,1.35fr)_minmax(320px,0.65fr)]">
                 <section aria-label="Calculation solution" className="min-h-0 overflow-y-auto px-4 py-5 sm:px-6">
                   <div className="mx-auto max-w-4xl space-y-3">
-                    <div className="rounded-lg border bg-muted/30 p-4">
-                      <h3 className="font-semibold">Method overview</h3>
-                      <p className="mt-2 text-sm text-muted-foreground">
-                        The underwriting score determines a risk state. A state-specific Stage 3
-                        regression estimates monthly claims; a four-state Markov model projects
-                        those costs over the policy term. Trend, plan coverage, coordination of
-                        benefits, riders, expenses, risk margin, and profit are then applied.
-                      </p>
-                    </div>
-
+                
                     <CalculationStep
                       number={1}
                       title={
                         <>
-                          Compute <InlineLatex math="\mathrm{BMI}" />, <InlineLatex math="S_{\mathrm{med}}" />, and underwriting state
+                          Computing for initial state
                         </>
                       }
                       description={

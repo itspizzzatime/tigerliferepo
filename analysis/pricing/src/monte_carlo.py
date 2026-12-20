@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from typing import Any, Dict, Tuple
+from typing import Any, Dict, Literal, Tuple, overload
 
 import numpy as np
 import pandas as pd
@@ -31,14 +31,44 @@ def parse_policy_term_months(val: Any, default_months: int = 12) -> int:
     return int(default_months)
 
 
+@overload
 def run_monte_carlo_simulation(
     df_scored: pd.DataFrame,
     residual_cv_by_state: Dict[int, float],
     markov_cfg: Dict[str, Any],
     seed: int | None = None,
-) -> Tuple[pd.DataFrame, np.ndarray, Dict[str, float]]:
+    *,
+    return_monthly_costs: Literal[False] = False,
+) -> Tuple[pd.DataFrame, np.ndarray, Dict[str, float]]: ...
+
+
+@overload
+def run_monte_carlo_simulation(
+    df_scored: pd.DataFrame,
+    residual_cv_by_state: Dict[int, float],
+    markov_cfg: Dict[str, Any],
+    seed: int | None = None,
+    *,
+    return_monthly_costs: Literal[True],
+) -> Tuple[pd.DataFrame, np.ndarray, Dict[str, float], np.ndarray]: ...
+
+
+def run_monte_carlo_simulation(
+    df_scored: pd.DataFrame,
+    residual_cv_by_state: Dict[int, float],
+    markov_cfg: Dict[str, Any],
+    seed: int | None = None,
+    *,
+    return_monthly_costs: bool = False,
+) -> (
+    Tuple[pd.DataFrame, np.ndarray, Dict[str, float]]
+    | Tuple[pd.DataFrame, np.ndarray, Dict[str, float], np.ndarray]
+):
     """
     Run vectorized Markov + stochastic severity Monte Carlo simulation across insurable lives.
+
+    Set `return_monthly_costs=True` to also return trial-by-student-by-month gross costs.
+    Monthly costs are capped chronologically so their sum reconciles to the term loss.
 
     Key fix over notebook prototype:
     - Converts annual residual CV (derived from Monthly_Gross_Claim_PHP = Annual/12) into
@@ -95,6 +125,11 @@ def run_monte_carlo_simulation(
     init_states = df_ins["Initial_State_Code"].to_numpy(dtype=np.int8) - 1
     states = np.broadcast_to(init_states[None, :], (n_sim, n_students)).copy()
     sim_total_gross_loss = np.zeros((n_sim, n_students), dtype=float)
+    monthly_gross_loss_paths = (
+        np.zeros((n_sim, n_students, max_horizon), dtype=float)
+        if return_monthly_costs
+        else None
+    )
     entered_r4_ever = np.zeros((n_sim, n_students), dtype=bool)
 
     for m in range(1, max_horizon + 1):
@@ -112,6 +147,8 @@ def run_monte_carlo_simulation(
             month_cost = base_cost
 
         sim_total_gross_loss[:, act_idx] += month_cost
+        if monthly_gross_loss_paths is not None:
+            monthly_gross_loss_paths[:, act_idx, m - 1] = month_cost
         entered_r4_ever[:, act_idx] |= s_act == 3
 
         if m < max_horizon:
@@ -127,7 +164,17 @@ def run_monte_carlo_simulation(
         term_cap = annual_cap * (term_months / 12.0)
     else:
         term_cap = np.full(n_students, annual_cap, dtype=float)
-    np.minimum(sim_total_gross_loss, term_cap[None, :], out=sim_total_gross_loss)
+    if monthly_gross_loss_paths is not None:
+        remaining_cap = np.broadcast_to(
+            term_cap[None, :], (n_sim, n_students)
+        ).copy()
+        for month_idx in range(max_horizon):
+            month_cost = monthly_gross_loss_paths[:, :, month_idx]
+            np.minimum(month_cost, remaining_cap, out=month_cost)
+            remaining_cap -= month_cost
+        sim_total_gross_loss = monthly_gross_loss_paths.sum(axis=2)
+    else:
+        np.minimum(sim_total_gross_loss, term_cap[None, :], out=sim_total_gross_loss)
 
     # Student-level Monte Carlo statistics
     mc_mean_exact = sim_total_gross_loss.mean(axis=0)
@@ -155,4 +202,6 @@ def run_monte_carlo_simulation(
         "gross_loss_tvar99_php": port_tvar99,
         "mean_r4_entry_prob_pct": float(df_ins["MC_Prob_Enter_R4_Pct"].mean()),
     }
+    if monthly_gross_loss_paths is not None:
+        return df_ins, sim_total_gross_loss, port_stats, monthly_gross_loss_paths
     return df_ins, sim_total_gross_loss, port_stats

@@ -1,140 +1,193 @@
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { BRAND } from "@/lib/brand";
+import type { ApplicationData } from "@/components/ApplicationModal";
+import type { PricingQuote } from "@/lib/premium_coeffs";
 
 interface PremiumOverviewCardProps {
-  monthlyPremium: number | null;
-  expectedGrossClaimCost: number | null;
-  expectedNetClaimCost: number | null;
+  quote: PricingQuote | null;
+  profile: (ApplicationData & { Policy_ID?: unknown }) | null;
   calculationError: string | null;
   monthlyLoading: boolean;
-  onPay: () => void;
 }
 
-function formatPHP(amount: number) {
+function formatPHP(amount: number | null | undefined): string {
+  if (amount === null || amount === undefined || !Number.isFinite(amount)) {
+    return "Not available";
+  }
   return new Intl.NumberFormat("en-PH", {
     style: "currency",
     currency: "PHP",
   }).format(amount);
 }
 
+function SummaryLine({
+  label,
+  value,
+}: {
+  label: string;
+  value: string;
+}) {
+  return (
+    <div className="flex items-start justify-between gap-6 border-b border-[#e6e2d9] py-3 last:border-0">
+      <dt className="text-sm text-[#615f5a]">{label}</dt>
+      <dd className="text-right text-sm font-medium text-[#292b2b]">{value}</dd>
+    </div>
+  );
+}
+
 export default function PremiumOverviewCard({
-  monthlyPremium,
-  expectedGrossClaimCost,
-  expectedNetClaimCost,
+  quote,
+  profile,
   calculationError,
   monthlyLoading,
-  onPay,
 }: PremiumOverviewCardProps) {
+  const breakdown = quote?.breakdown;
+  const term = typeof profile?.policyTerm === "string" ? profile.policyTerm : "—";
+  const plan =
+    typeof profile?.selectedPlanTier === "string"
+      ? profile.selectedPlanTier
+      : "—";
+  const policyId =
+    typeof profile?.Policy_ID === "string" ? profile.Policy_ID : "—";
+
   return (
-    <Card className="mb-8 border-2 border-primary/20 shadow-lg">
-      <CardHeader>
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="w-12 h-12 bg-primary/10 rounded-lg flex items-center justify-center">
-              <span className="text-2xl font-bold text-primary">₱</span>
-            </div>
-            <div>
-              <CardTitle>Your Monthly Premium</CardTitle>
-              <CardDescription>
-                Based on your profile and coverage selection
-              </CardDescription>
-            </div>
-          </div>
-          <Badge className="bg-primary/10 text-primary">Active</Badge>
-        </div>
-      </CardHeader>
-      <CardContent>
-        <div
-          className="rounded-xl p-8 text-center text-white"
-          style={{
-            background: `linear-gradient(135deg, ${BRAND.amber}, ${BRAND.brown})`,
-          }}
-        >
-          <p className="text-sm opacity-90 mb-2">Monthly Payment</p>
-          <p className="text-6xl font-bold">
-            {monthlyLoading ? (
-              <span className="inline-flex items-center gap-2 text-2xl">
-                <svg
-                  className="animate-spin h-6 w-6 text-white"
-                  viewBox="0 0 24 24"
-                >
-                  <circle
-                    className="opacity-25"
-                    cx="12"
-                    cy="12"
-                    r="10"
-                    stroke="currentColor"
-                    strokeWidth="4"
-                    fill="none"
-                  />
-                  <path
-                    className="opacity-75"
-                    fill="currentColor"
-                    d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"
-                  />
-                </svg>
-              </span>
-            ) : monthlyPremium === null ? (
-              <span className="text-white/80">N/A</span>
-            ) : (
-              formatPHP(monthlyPremium)
-            )}
-          </p>
-          <p className="text-sm opacity-90 mt-3">per month</p>
-        </div>
-        <div className="mt-4 grid gap-3 rounded-lg border bg-muted/30 px-4 py-3 text-center sm:grid-cols-2">
+    <section
+      aria-labelledby="estimate-heading"
+      className="overflow-hidden border border-[#d9d4c8] bg-white"
+    >
+      <div className="grid md:grid-cols-[1.05fr_0.95fr]">
+        <div className="flex flex-col justify-between px-6 py-7 sm:px-8 sm:py-9">
           <div>
-            <p className="text-sm text-muted-foreground">
-              MLR expected gross claims · policy term
+            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#77736a]">
+              Premium estimate
             </p>
-            <p className="mt-1 text-xl font-semibold text-tiger-brown">
-              {monthlyLoading
-                ? "Calculating…"
-                : expectedGrossClaimCost === null
-                  ? "N/A"
-                  : formatPHP(expectedGrossClaimCost)}
-            </p>
-          </div>
-          <div>
-            <p className="text-sm text-muted-foreground">
-              Expected net covered claims · policy term
-            </p>
-            <p className="mt-1 text-xl font-semibold text-tiger-brown">
-              {monthlyLoading
-                ? "Calculating…"
-                : expectedNetClaimCost === null
-                  ? "N/A"
-                  : formatPHP(expectedNetClaimCost)}
+            <h2 id="estimate-heading" className="mt-2 text-xl font-semibold text-[#252a2a]">
+              Estimated monthly premium
+            </h2>
+            <div className="mt-6 flex items-baseline gap-2">
+              <p className="text-4xl font-semibold tracking-tight text-[#6b4a2d] sm:text-5xl">
+                {monthlyLoading
+                  ? "Calculating…"
+                  : formatPHP(quote?.monthlyPremium)}
+              </p>
+              <span className="text-sm text-[#6c6a65]">/ month</span>
+            </div>
+            <p className="mt-2 text-sm text-[#6c6a65]">
+              {quote
+                ? `${formatPHP(quote.grossPremium)} total over ${quote.termMonths} months`
+                : "A term total will appear when a valid application is available."}
             </p>
           </div>
-          <p className="text-xs text-muted-foreground sm:col-span-2">
-            Deterministic MLR expected values with configured monthly risk-state
-            transitions; not a Monte Carlo tail-risk estimate.
+          <p className="mt-8 max-w-lg border-l-2 border-[#b28a52] pl-3 text-xs leading-5 text-[#6c6a65]">
+            Estimate only. This local demo does not issue coverage, collect premiums, or confirm
+            benefits.
           </p>
-          {calculationError && (
-            <p role="alert" className="mt-2 text-sm text-destructive">
-              {calculationError}
+        </div>
+
+        <dl className="border-t border-[#e2ded5] bg-[#f7f6f2] px-6 py-5 sm:px-8 md:border-l md:border-t-0">
+          <SummaryLine label="Estimate reference" value={policyId} />
+          <SummaryLine label="Plan tier" value={plan} />
+          <SummaryLine label="Selected term" value={term} />
+          <SummaryLine
+            label="Model risk state"
+            value={quote?.stateLabel ?? (monthlyLoading ? "Calculating…" : "—")}
+          />
+          <SummaryLine
+            label="Expected gross claims · term"
+            value={monthlyLoading ? "Calculating…" : formatPHP(quote?.expectedGrossClaimCost)}
+          />
+          <SummaryLine
+            label="Expected net covered claims · term"
+            value={monthlyLoading ? "Calculating…" : formatPHP(quote?.expectedNetClaimCost)}
+          />
+        </dl>
+      </div>
+
+      <div className="border-t border-[#d9d4c8] px-6 py-6 sm:px-8">
+        <div className="flex flex-wrap items-end justify-between gap-2">
+          <div>
+            <h3 className="text-base font-semibold text-[#252a2a]">Pricing basis</h3>
+            <p className="mt-1 text-sm text-[#6c6a65]">
+              Term-level measures from the configured expected-claims model
             </p>
+          </div>
+          {quote && (
+            <span className="text-xs text-[#6c6a65]">
+              {breakdown?.monthlyClaimProjection.length ?? 0} projected months
+            </span>
           )}
         </div>
-        <div className="mt-4 flex justify-center">
-          <Button
-            onClick={onPay}
-            disabled={monthlyPremium === null || monthlyLoading}
-            className="bg-primary hover:bg-primary/90 text-primary-foreground"
-          >
-            Pay Premium
-          </Button>
-        </div>
-      </CardContent>
-    </Card>
+
+        {calculationError ? (
+          <p role="alert" className="mt-4 border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+            {calculationError}
+          </p>
+        ) : (
+          <div className="mt-4 overflow-x-auto">
+            <table className="w-full min-w-[520px] border-collapse text-sm">
+              <thead>
+                <tr className="border-b border-[#e2ded5] text-left text-xs uppercase tracking-wide text-[#77736a]">
+                  <th scope="col" className="py-2 pr-4 font-medium">Measure</th>
+                  <th scope="col" className="py-2 pr-4 text-right font-medium">Value</th>
+                  <th scope="col" className="py-2 text-right font-medium">Basis</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#eeebe4]">
+                <tr>
+                  <th scope="row" className="py-3 pr-4 text-left font-medium text-[#333533]">
+                    Expected gross claims
+                  </th>
+                  <td className="py-3 pr-4 text-right tabular-nums">{formatPHP(quote?.expectedGrossClaimCost)}</td>
+                  <td className="py-3 text-right text-[#6c6a65]">Before plan adjustment</td>
+                </tr>
+                <tr>
+                  <th scope="row" className="py-3 pr-4 text-left font-medium text-[#333533]">
+                    Expected net covered claims
+                  </th>
+                  <td className="py-3 pr-4 text-right tabular-nums">{formatPHP(quote?.expectedNetClaimCost)}</td>
+                  <td className="py-3 text-right text-[#6c6a65]">Trend, plan value &amp; COB applied</td>
+                </tr>
+                <tr>
+                  <th scope="row" className="py-3 pr-4 text-left font-medium text-[#333533]">
+                    Plan actuarial value
+                  </th>
+                  <td className="py-3 pr-4 text-right tabular-nums">
+                    {breakdown ? `${(breakdown.planActuarialValue * 100).toFixed(0)}%` : "—"}
+                  </td>
+                  <td className="py-3 text-right text-[#6c6a65]">{plan} tier</td>
+                </tr>
+                <tr>
+                  <th scope="row" className="py-3 pr-4 text-left font-medium text-[#333533]">
+                    Coordination of benefits
+                  </th>
+                  <td className="py-3 pr-4 text-right tabular-nums">
+                    {breakdown ? `${(breakdown.cobDiscount * 100).toFixed(0)}%` : "—"}
+                  </td>
+                  <td className="py-3 text-right text-[#6c6a65]">Applied discount</td>
+                </tr>
+                <tr>
+                  <th scope="row" className="py-3 pr-4 text-left font-medium text-[#333533]">
+                    Rider pure premium
+                  </th>
+                  <td className="py-3 pr-4 text-right tabular-nums">{formatPHP(breakdown?.riderPurePremium)}</td>
+                  <td className="py-3 text-right text-[#6c6a65]">For selected term</td>
+                </tr>
+                <tr className="font-semibold">
+                  <th scope="row" className="py-3 pr-4 text-left text-[#292b2b]">
+                    Estimated gross premium
+                  </th>
+                  <td className="py-3 pr-4 text-right tabular-nums">{formatPHP(quote?.grossPremium)}</td>
+                  <td className="py-3 text-right text-[#6c6a65]">For selected term</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        <p className="mt-4 max-w-4xl text-xs leading-5 text-[#77736a]">
+          Gross and net claims are deterministic expected values using configured monthly risk-state
+          transitions; they are not Monte Carlo tail-risk estimates. The gross premium also reflects
+          configured rider, risk-margin, administration, expense, and profit assumptions.
+        </p>
+      </div>
+    </section>
   );
 }

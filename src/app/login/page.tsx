@@ -64,7 +64,14 @@ export default function LoginPage() {
                 <div className="relative">
                     <User className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
                     <FormControl>
-                        <Input placeholder="name@example.com" {...field} className="pl-10"/>
+                        <Input
+                          type="email"
+                          autoComplete="email"
+                          autoCapitalize="none"
+                          placeholder="name@example.com"
+                          {...field}
+                          className="pl-10"
+                        />
                     </FormControl>
                 </div>
                 <FormMessage />
@@ -88,15 +95,25 @@ export default function LoginPage() {
                 <div className="relative">
                     <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
                     <FormControl>
-                    <Input type="password" {...field} className="pl-10" />
+                    <Input
+                      type="password"
+                      autoComplete="current-password"
+                      maxLength={256}
+                      {...field}
+                      className="pl-10"
+                    />
                     </FormControl>
                 </div>
                 <FormMessage />
               </FormItem>
             )}
           />
-          <Button type="submit" className="w-full">
-            Login
+          <Button
+            type="submit"
+            className="w-full"
+            disabled={form.formState.isSubmitting}
+          >
+            {form.formState.isSubmitting ? "Logging in..." : "Login"}
           </Button>
           <div className="relative my-4">
               <div className="absolute inset-0 flex items-center">

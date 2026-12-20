@@ -232,6 +232,8 @@ export default function ApplicationModal({ open, onClose, onResultReady }: Appli
                       id="application-email"
                       type="email"
                       autoComplete="email"
+                      autoCapitalize="none"
+                      maxLength={254}
                       placeholder="student@ust.edu.ph"
                       value={email}
                       onChange={(event) => setEmail(event.target.value)}
@@ -246,6 +248,7 @@ export default function ApplicationModal({ open, onClose, onResultReady }: Appli
                       type="password"
                       autoComplete="new-password"
                       minLength={8}
+                      maxLength={256}
                       value={password}
                       onChange={(event) => setPassword(event.target.value)}
                       required
@@ -260,6 +263,7 @@ export default function ApplicationModal({ open, onClose, onResultReady }: Appli
                       id="application-confirm-password"
                       type="password"
                       autoComplete="new-password"
+                      maxLength={256}
                       value={confirmPassword}
                       onChange={(event) => setConfirmPassword(event.target.value)}
                       required

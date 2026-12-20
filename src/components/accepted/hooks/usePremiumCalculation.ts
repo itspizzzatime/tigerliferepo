@@ -45,6 +45,7 @@ export function usePremiumCalculation(
   }, [userProfile]);
 
   return {
+    quote,
     monthlyPremium: quote?.monthlyPremium ?? null,
     expectedGrossClaimCost: quote?.expectedGrossClaimCost ?? null,
     expectedNetClaimCost: quote?.expectedNetClaimCost ?? null,

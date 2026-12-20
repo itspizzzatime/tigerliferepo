@@ -12,6 +12,8 @@
 
 # testing
 /coverage
+__pycache__/
+*.py[cod]
 
 # next.js
 /.next/
@@ -42,6 +44,9 @@ next-env.d.ts
 
 # Local application and account database
 /src/data/info.json
+/src/data/.info.json.*.tmp
+/src/data/login_attempts.json
+/src/data/.login_attempts.json.*.tmp
 
 # firebase
 firebase-debug.log
