@@ -609,7 +609,7 @@ export default function TestPremiumCalculatorPage() {
                     />
                     <CalculationStep
                       number={2}
-                      title="Monthly claim estimates"
+                      title="Monthly claim estimates (MLR Fit)"
                       formula={`\\begin{aligned}\\widehat C_s^{\\mathrm{raw}}&=\\boldsymbol\\beta_s\\cdot(1,a,I_f,\\mathrm{BMI},\\bar S_s,O,H,M,T_{\\mathrm{tob}})^{\\mathsf T},\\quad C_s=\\max(1,\\widehat C_s^{\\mathrm{raw}})\\\\(a,I_f,\\mathrm{BMI},O,H,M,T_{\\mathrm{tob}})&=(${calculatedApplication.age},${femaleIndicator},${formatEquationNumber(breakdown.bmi)},${calculatedApplication.prior1YrOutpatientConsults},${calculatedApplication.prior2YrHospitalizations},${maintenanceMedicationIndicator},${tobaccoCode})\\\\(\\widehat C_{R1}^{\\mathrm{raw}},\\widehat C_{R2}^{\\mathrm{raw}},\\widehat C_{R3}^{\\mathrm{raw}})&=(${breakdown.rawMlrPredictionByState.slice(0, 3).map((value) => formatEquationNumber(value, 2)).join(",\\;")})\\\\(C_{R1},C_{R2},C_{R3})&=(${breakdown.monthlyClaimCostByState.slice(0, 3).map((value) => formatEquationNumber(value, 2)).join(",\\;")})\\;\\mathrm{PHP/month}\\end{aligned}`}
                       variables={
                         <>
