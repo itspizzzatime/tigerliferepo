@@ -910,6 +910,51 @@ export default function TestPremiumCalculatorPage() {
                               value: String(breakdown.underwritingScoreDetails.narcoticsScore),
                             },
                             {
+                              key: "w_cond",
+                              label: (
+                                <>
+                                  <InlineLatex math="w_{\mathrm{cond}}" /> · condition weight
+                                </>
+                              ),
+                              value: `${formatEquationNumber(breakdown.underwritingScoreDetails.weights[0] * 100, 0)}%`,
+                            },
+                            {
+                              key: "w_narc",
+                              label: (
+                                <>
+                                  <InlineLatex math="w_{\mathrm{narc}}" /> · narcotics weight
+                                </>
+                              ),
+                              value: `${formatEquationNumber(breakdown.underwritingScoreDetails.weights[1] * 100, 0)}%`,
+                            },
+                            {
+                              key: "w_alc",
+                              label: (
+                                <>
+                                  <InlineLatex math="w_{\mathrm{alc}}" /> · alcohol weight
+                                </>
+                              ),
+                              value: `${formatEquationNumber(breakdown.underwritingScoreDetails.weights[2] * 100, 0)}%`,
+                            },
+                            {
+                              key: "w_tob",
+                              label: (
+                                <>
+                                  <InlineLatex math="w_{\mathrm{tob}}" /> · tobacco weight
+                                </>
+                              ),
+                              value: `${formatEquationNumber(breakdown.underwritingScoreDetails.weights[3] * 100, 0)}%`,
+                            },
+                            {
+                              key: "w_BMI",
+                              label: (
+                                <>
+                                  <InlineLatex math="w_{\mathrm{BMI}}" /> · BMI weight
+                                </>
+                              ),
+                              value: `${formatEquationNumber(breakdown.underwritingScoreDetails.weights[4] * 100, 0)}%`,
+                            },
+                            {
                               key: "O",
                               label: (
                                 <>
