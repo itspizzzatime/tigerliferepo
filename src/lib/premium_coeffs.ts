@@ -143,7 +143,7 @@ const MONTHLY_STATE_TRANSITIONS = [
   [0.002, 0.022, 0.964, 0.012],
   [0, 0, 0, 1],
 ] as const satisfies MarkovTransitionMatrix;
-const MONTE_CARLO_SIMULATIONS = 10_000;
+const MONTE_CARLO_SIMULATIONS = 2_000;
 const MLR_SCORE_BOUNDS = {
   1: [0, 2.99],
   2: [3, 5.99],

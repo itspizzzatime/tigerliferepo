@@ -637,7 +637,7 @@ export default function TestPremiumCalculatorPage() {
                     <section className="rounded-lg border bg-white p-3">
                       <h3 className="font-semibold">Monte Carlo monthly claims</h3>
                       <p className="mt-1 text-xs text-muted-foreground">
-                        {breakdown.monteCarloSimulations.toLocaleString("en-PH")} state-transition paths · gross PHP/month.
+                        {breakdown.monteCarloSimulations.toLocaleString("en-PH")} trials · gross PHP/month.
                       </p>
                       <div className="mt-2 overflow-x-auto">
                         <table className="w-full min-w-[440px] text-right text-xs">
@@ -664,9 +664,6 @@ export default function TestPremiumCalculatorPage() {
                     </section>
                     <section className="rounded-lg border bg-white p-3">
                       <h3 className="font-semibold">Markov transition matrix</h3>
-                      <p className="mt-1 text-xs text-muted-foreground">
-                        Rows are current states; columns are next-month states.
-                      </p>
                       <div className="mt-2 overflow-x-auto">
                         <table className="w-full min-w-[360px] text-right text-xs">
                           <thead className="bg-muted/60">
@@ -700,7 +697,7 @@ export default function TestPremiumCalculatorPage() {
                       formula={`\\begin{aligned}E[C_{\\mathrm{net}}]&=E[C_{\\mathrm{gross}}]\\times f_{\\mathrm{trend}}\\times AV\\times(1-d_{\\mathrm{COB}})\\\\&=${formatEquationNumber(breakdown.expectedGrossClaimCost, 2)}\\times${formatEquationNumber(breakdown.trendFactor)}\\times${formatEquationNumber(breakdown.planActuarialValue)}\\times(1-${formatEquationNumber(breakdown.cobDiscount)})\\\\&=${formatEquationNumber(breakdown.expectedNetClaimCost, 2)}\\approx\\mathrm{PHP}\\,${formatEquationNumber(quote.expectedNetClaimCost, 2)}\\end{aligned}`}
                       variables={
                         <>
-                          <InlineLatex math="f_{\mathrm{trend}}" />: trend; <InlineLatex math="AV" />: plan value;{" "}
+                          <InlineLatex math="f_{\mathrm{trend}}" />: medical trend; <InlineLatex math="AV" />: plan value;{" "}
                           <InlineLatex math="d_{\mathrm{COB}}" />: coordination discount.
                         </>
                       }
